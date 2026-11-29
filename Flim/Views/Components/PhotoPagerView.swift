@@ -1588,15 +1588,19 @@ struct PhotoPagerView: View {
     /// Until the height is measured the full-screen box is width-bound, so a phone never paints
     /// a small box and grows it on open; the docked one keeps its old 600pt first guess.
     private var photoHeight: CGFloat {
-        let full = max(1, screenWidth - 32) * 4 / 3
+        Self.nightRackPhotoHeight(width: screenWidth, containerHeight: containerHeight, docked: docked)
+    }
+    /// `photoHeight`'s arithmetic, pure so the sizes it has to fit can be pinned in tests.
+    static func nightRackPhotoHeight(width: CGFloat, containerHeight: CGFloat?, docked: Bool) -> CGFloat {
+        let full = max(1, width - 32) * 4 / 3
         let height = containerHeight ?? (docked ? 600 : .infinity)
-        let chrome = docked ? Self.dockedChromeHeight : Self.fullScreenChromeHeight
+        let chrome = docked ? dockedChromeHeight : fullScreenChromeHeight
         return max(1, min(full, height - chrome))
     }
-    private static let dockedChromeHeight: CGFloat = 190
+    static let dockedChromeHeight: CGFloat = 190
     /// Full screen: the header with its 60pt top inset (104), the photo's 8pt above and below,
     /// the strip and status row (82), and 34pt under it, the home indicator's room.
-    private static let fullScreenChromeHeight: CGFloat = 236
+    static let fullScreenChromeHeight: CGFloat = 236
 
     /// The night rack's own frame geometry, matching `FeedUnitCard.FilmStrip`'s exactly: 30pt
     /// frames, a 2pt gap, a 32pt pitch. Fixed at every count, same reasoning as the feed strip's

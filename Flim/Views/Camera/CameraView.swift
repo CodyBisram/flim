@@ -385,12 +385,16 @@ struct CameraView: View {
             // bigger text size, which grows the pill, still clears.
             VStack(spacing: 0) {
                 Color.clear
-                    .frame(minHeight: max(60, deskTopBarBottom - deskBandTop + 10), maxHeight: .infinity)
+                    .frame(minHeight: Self.deskTopBandFloor(topBarBottom: deskTopBarBottom, bandTop: deskBandTop),
+                           maxHeight: .infinity)
                     // The band's own top, not the stack's: the stack reports its safe-area frame
                     // (62pt down) even while it draws from the top of the screen.
                     .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).minY }) { deskBandTop = $0 }
                 deskViewfinder
                     .layoutPriority(1)
+                    // For CameraLayoutUITests: the frame the top bar must stay clear of.
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("cameraViewfinder")
                 ZStack {
                     if camera.permission != .denied {
                         deskBottomRow
@@ -412,6 +416,8 @@ struct CameraView: View {
                     deskTopBar
                         .reportsControlRegion()
                         .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).maxY }) { deskTopBarBottom = $0 }
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("cameraTopBar")
                     if rollDevelopedFallbackToast {
                         FlimToast("That roll isn't accepting shots anymore, so this one went to your Darkroom instead.",
                                   kind: .info, alignment: .leading)
@@ -548,6 +554,12 @@ struct CameraView: View {
 
     /// The viewfinder's corner: 1.6's rounded box, a touch softer than its 36.
     private static let deskFrameRadius: CGFloat = FlimRadius.viewfinder
+
+    /// The top band's minimum height: down to the measured top bar's bottom edge plus a 10pt
+    /// gap, never under 60 (before the bar has been measured, or with no bar). Pure for tests.
+    static func deskTopBandFloor(topBarBottom: CGFloat, bandTop: CGFloat) -> CGFloat {
+        max(60, topBarBottom - bandTop + 10)
+    }
 
     private var deskViewfinder: some View {
         let shape = RoundedRectangle(cornerRadius: Self.deskFrameRadius, style: .continuous)

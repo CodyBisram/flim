@@ -107,10 +107,14 @@ struct DeskPostView: View {
     /// leave (34 is the spacing above them and the padding under them), down to a floor where
     /// very large text scrolls instead. `nil` until measured, so the frame does nothing.
     private var pagerHeight: CGFloat? {
-        guard let size = scrollSize else { return nil }
-        let fullWidth = max(1, size.width - 48) / FlimTheme.frameAspect
-        return min(fullWidth, max(220, size.height - belowPhotoHeight - 34))
+        scrollSize.map { Self.photoHeight(scrollSize: $0, belowPhotoHeight: belowPhotoHeight) }
     }
+    /// `pagerHeight`'s arithmetic, pure so the sizes it has to fit can be pinned in tests.
+    static func photoHeight(scrollSize size: CGSize, belowPhotoHeight: CGFloat) -> CGFloat {
+        let fullWidth = max(1, size.width - 48) / FlimTheme.frameAspect
+        return min(fullWidth, max(minPhotoHeight, size.height - belowPhotoHeight - 34))
+    }
+    static let minPhotoHeight: CGFloat = 220
 
     private var pager: some View {
         TabView(selection: $index) {
@@ -159,6 +163,7 @@ struct DeskPostView: View {
             .padding(.vertical, 14)
             .background(FlimTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .accessibilityLabel(photos.count > 1 ? "Caption for shot \(index + 1)" : "Caption")
+            .accessibilityIdentifier("postCaption")
     }
 
     private var tagRow: some View {
