@@ -16,6 +16,16 @@ final class TabSignals {
     var feedHasUnread = false
     var rollsHaveUnwatched = false
 
+    /// The account generation whose feed has loaded and now keeps the Feed dot itself. Until
+    /// then the server's count decides it; after, it no longer may (see `feedDotAfterRefresh`).
+    @ObservationIgnored private var feedKeepsDotEpoch: Int?
+
+    /// Whether this account's feed has loaded and keeps the Feed dot itself.
+    var feedKeepsDot: Bool { feedKeepsDotEpoch.map(AccountEpoch.isCurrent) ?? false }
+
+    /// Called by the feed each time it sets the dot from what it has loaded.
+    func feedTookOverDot() { feedKeepsDotEpoch = AccountEpoch.current }
+
     /// Pure, so the rule is testable: an unseen post or unread activity lights the feed.
     nonisolated static func feedDot(unseen: Bool, unreadActivity: Int) -> Bool {
         unseen || unreadActivity > 0
@@ -25,7 +35,16 @@ final class TabSignals {
     /// failure leaves the dot as it was, lit only further by activity: reading `nil` as zero
     /// cleared the dot every time the app came to the foreground offline, while the unseen
     /// posts were still there (audit A-10, 1.6.1).
-    nonisolated static func feedDotAfterRefresh(unseenShots: Int?, unreadActivity: Int, current: Bool) -> Bool {
+    ///
+    /// Once the feed has loaded (`feedKeepsDot`), the count no longer decides: it covers every
+    /// friend's post of the last seven days, so one old shot never scrolled to kept it above
+    /// zero for a week, while the feed judges what it has loaded. Both ran on every foreground
+    /// and the later answer won, so the dot came back on most opens with nothing new in the
+    /// feed and nothing there to mark that could clear it (2026-11-29). The feed checks for new
+    /// posts and new activity on every foreground itself.
+    nonisolated static func feedDotAfterRefresh(unseenShots: Int?, unreadActivity: Int, current: Bool,
+                                                feedKeepsDot: Bool = false) -> Bool {
+        if feedKeepsDot { return current }
         guard let unseenShots else { return current || unreadActivity > 0 }
         return feedDot(unseen: unseenShots > 0, unreadActivity: unreadActivity)
     }
@@ -40,6 +59,7 @@ final class TabSignals {
     func resetForAccountChange() {
         feedHasUnread = false
         rollsHaveUnwatched = false
+        feedKeepsDotEpoch = nil
     }
 
     func refresh(feed: FeedService, rolls: RollService, userId: UUID, lastActivitySeen: Double) async {
@@ -57,7 +77,7 @@ final class TabSignals {
         // A yes/no from the server's count: the feed may not be loaded yet. Once it is, the
         // feed keeps the dot in step with its own marks.
         feedHasUnread = Self.feedDotAfterRefresh(unseenShots: shots, unreadActivity: activity,
-                                                 current: feedHasUnread)
+                                                 current: feedHasUnread, feedKeepsDot: feedKeepsDot)
         rollsHaveUnwatched = Self.rollsDot(rolls: rolls.rolls, revealSeen: {
             UserDefaults.standard.bool(forKey: "rollRevealSeen.\($0.uuidString)")
         })

@@ -249,9 +249,12 @@ struct FeedView: View {
     /// Re-lights or clears the Feed tab's dot from what is loaded here and in Activity. A post
     /// newer than page one ("New posts") counts too: it is not loaded, so no card can say so,
     /// and marking the loaded ones must not clear a dot that post lit.
+    /// From the first of these on, the feed alone keeps the dot (`TabSignals.feedKeepsDot`);
+    /// a load that failed leaves it to the server's count, since nothing loaded can judge.
     private func updateFeedDot() {
         signals.feedHasUnread = TabSignals.feedDot(unseen: anythingUnseen || newPostsFromOthers,
                                                    unreadActivity: unreadActivity)
+        if feed.feedError == nil { signals.feedTookOverDot() }
     }
     /// First run: nobody followed and nothing to show. Not "caught up", which describes a
     /// feed that ran out rather than one that has not started.

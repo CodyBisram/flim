@@ -319,6 +319,34 @@ final class ActivityDestinationTests: XCTestCase {
     }
 }
 
+/// The Feed dot lit on most opens with nothing new (2026-11-29): the server's seven-day count
+/// and the loaded feed both wrote it on every foreground, and the later answer won.
+@Suite struct TabSignalsFeedKeepsDotTests {
+    @Test func aLoadedFeedKeepsItsDarkDotAgainstAnOldUnseenShot() {
+        #expect(!TabSignals.feedDotAfterRefresh(unseenShots: 4, unreadActivity: 0, current: false, feedKeepsDot: true))
+    }
+
+    @Test func aLoadedFeedKeepsItsLitDotAgainstAZeroCount() {
+        #expect(TabSignals.feedDotAfterRefresh(unseenShots: 0, unreadActivity: 0, current: true, feedKeepsDot: true))
+    }
+
+    @Test func beforeTheFeedLoadsTheCountStillLightsIt() {
+        #expect(TabSignals.feedDotAfterRefresh(unseenShots: 4, unreadActivity: 0, current: false, feedKeepsDot: false))
+    }
+
+    @MainActor @Test func theFeedKeepsTheDotOnlyForItsOwnAccount() {
+        let signals = TabSignals()
+        #expect(!signals.feedKeepsDot)
+        signals.feedTookOverDot()
+        #expect(signals.feedKeepsDot)
+        signals.resetForAccountChange()
+        #expect(!signals.feedKeepsDot)
+        signals.feedTookOverDot()
+        AccountEpoch.bump()
+        #expect(!signals.feedKeepsDot)
+    }
+}
+
 final class TabSignalsTests: XCTestCase {
     func testFeedDotLightsForUnseenPostsOrUnreadActivity() {
         XCTAssertTrue(TabSignals.feedDot(unseen: true, unreadActivity: 0))
