@@ -477,6 +477,12 @@ struct UserPageView: View {
                     dockedSeals = nil
                     showBadgePicker = true
                 }
+                // And back into the docked column on unfold, the same drawer instance, so a
+                // card still open in the sheet stays open (nightly review, 2026-11-25).
+                if docks, let drawer = handedOffSeals {
+                    dockedSeals = drawer
+                    showBadgePicker = false
+                }
                 guard !docks, let chapter = dockedChapter else { return }
                 dockedChapter = nil
                 openChapter = chapter
