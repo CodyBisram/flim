@@ -289,10 +289,14 @@ struct DeskFriendsView: View {
     }
 
     private func decline(_ person: UserProfile) {
+        guard let uid = auth.currentUser?.id else { return }
         Haptics.tap()
         Task {
             if await feed.declineRequest(from: person.id) {
                 withAnimation { followers.removeAll { $0.id == person.id } }
+                // Without this, a fresh DeskFriendsView restores the stale cached list from
+                // disk and the declined request reappears as live (nightly review, 2026-11-25).
+                feed.cacheFriendsLists(userId: uid, followers: followers, following: following)
             } else {
                 showNotice("That didn't go through. Check your connection and try again.")
             }
