@@ -74,6 +74,18 @@ struct PagerPreviewDemoHost: View {
                         .environment(auth)
                 }
                 .task { auth.currentUser = AppUser(id: Self.ownerId, createdAt: .now) }
+        } else if let size = DeskDebugFrame.size {
+            // `-deskFrame WxH`: the viewer at another display's size (the Duo closed or open and
+            // upright), scaled to fit, the way 1.7's tabs draw under the same argument.
+            GeometryReader { screen in
+                let scale = min(screen.size.width / size.width, screen.size.height / size.height)
+                pager
+                    .frame(width: size.width, height: size.height)
+                    .clipShape(RoundedRectangle(cornerRadius: 24))
+                    .scaleEffect(scale)
+                    .frame(width: screen.size.width, height: screen.size.height)
+            }
+            .background(Color.black.ignoresSafeArea())
         } else {
             pager
         }

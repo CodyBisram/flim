@@ -26,6 +26,10 @@ struct DeskPostView: View {
     @State private var showTags = false
     @State private var posting = false
     @FocusState private var captionFocused: Bool
+    /// The scroll area's size and the height of everything under the photo, measured, so the
+    /// photo can give up height for the caption and Tag friends (see `pagerHeight`).
+    @State private var scrollSize: CGSize?
+    @State private var belowPhotoHeight: CGFloat = 0
 
     private var current: Photo? { photos.indices.contains(index) ? photos[index] : nil }
 
@@ -38,20 +42,27 @@ struct DeskPostView: View {
             ScrollView {
                 VStack(spacing: 14) {
                     pager
-                    if photos.count > 1 { strip }
-                    captionField
-                    VStack(spacing: 0) {
-                        tagRow
-                        if spotlightOffered {
-                            Rectangle().fill(FlimTheme.stroke).frame(height: 1)
-                            spotlightRow
+                        .frame(height: pagerHeight)
+                    VStack(spacing: 14) {
+                        if photos.count > 1 { strip }
+                        captionField
+                        VStack(spacing: 0) {
+                            tagRow
+                            if spotlightOffered {
+                                Rectangle().fill(FlimTheme.stroke).frame(height: 1)
+                                spotlightRow
+                            }
                         }
                     }
+                    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { belowPhotoHeight = $0 }
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, 20)
             }
             .scrollDismissesKeyboard(.interactively)
+            // Not while typing: the keyboard takes the space away again, and the photo shrinking
+            // under your thumb as it comes up reads as a jump.
+            .onGeometryChange(for: CGSize.self, of: { $0.size }) { if !captionFocused { scrollSize = $0 } }
             postButton
         }
         .background(DeskGround())
@@ -88,6 +99,17 @@ struct DeskPostView: View {
         .padding(.leading, 12)
         .padding(.trailing, 24)
         .frame(minHeight: 52)
+    }
+
+    /// The photo at full width, unless that would push the caption and Tag friends off the
+    /// bottom: on an iPhone SE and the Duo's outer display they started below the fold, and
+    /// nothing said there was more to scroll to. Then the photo is as tall as the space they
+    /// leave (34 is the spacing above them and the padding under them), down to a floor where
+    /// very large text scrolls instead. `nil` until measured, so the frame does nothing.
+    private var pagerHeight: CGFloat? {
+        guard let size = scrollSize else { return nil }
+        let fullWidth = max(1, size.width - 48) / FlimTheme.frameAspect
+        return min(fullWidth, max(220, size.height - belowPhotoHeight - 34))
     }
 
     private var pager: some View {

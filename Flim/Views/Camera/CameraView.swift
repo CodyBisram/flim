@@ -99,6 +99,10 @@ struct CameraView: View {
     /// as a personal instant into the sort deck instead of staying stuck (see
     /// `PhotoService.captureAsPersonalFallback`). Not framed as an error: nothing was lost.
     @State private var rollDevelopedFallbackToast = false
+    /// Where 1.7's top bar ends, and where the band above the viewfinder starts, both measured on
+    /// screen. The band has to reach at least past the bar, see `deskLayer`.
+    @State private var deskTopBarBottom: CGFloat = 0
+    @State private var deskBandTop: CGFloat = 0
     private var flashMode: AVCaptureDevice.FlashMode { AVCaptureDevice.FlashMode(rawValue: flashModeRaw) ?? .off }
     private var flashIcon: String {
         switch flashMode {
@@ -372,9 +376,19 @@ struct CameraView: View {
             // The bands above and below the frame share the leftover height equally, which keeps
             // the frame centred; each keeps a minimum for its controls, so on a short screen (the
             // Duo's outer display) the frame gives way rather than the controls.
+            //
+            // The top band's floor is the top bar itself, measured, plus a gap. It used to be a
+            // flat 60pt, which knew nothing of the bar drawn over it: on a 6.1 to 6.3 inch phone
+            // with 1.7's floating tab bar the even split left the band about 111pt, the bar
+            // (status bar, padding, a 44pt pill) needs about 120, and the Personal pill sat on
+            // the frame's top edge (KP's phone, 2026-11-28). Measured rather than a constant so a
+            // bigger text size, which grows the pill, still clears.
             VStack(spacing: 0) {
                 Color.clear
-                    .frame(minHeight: 60, maxHeight: .infinity)
+                    .frame(minHeight: max(60, deskTopBarBottom - deskBandTop + 10), maxHeight: .infinity)
+                    // The band's own top, not the stack's: the stack reports its safe-area frame
+                    // (62pt down) even while it draws from the top of the screen.
+                    .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).minY }) { deskBandTop = $0 }
                 deskViewfinder
                     .layoutPriority(1)
                 ZStack {
@@ -397,6 +411,7 @@ struct CameraView: View {
                 VStack(spacing: 0) {
                     deskTopBar
                         .reportsControlRegion()
+                        .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).maxY }) { deskTopBarBottom = $0 }
                     if rollDevelopedFallbackToast {
                         FlimToast("That roll isn't accepting shots anymore, so this one went to your Darkroom instead.",
                                   kind: .info, alignment: .leading)

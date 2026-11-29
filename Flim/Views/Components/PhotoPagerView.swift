@@ -344,8 +344,9 @@ struct PhotoPagerView: View {
     /// `width x width*4/3` box rather than guessing. 393 is a reasonable first-paint fallback,
     /// same convention `DarkroomView.scrollWidth` uses.
     @State private var screenWidth: CGFloat = 393
-    /// Docked only: the panel's height, which the photo box has to fit inside.
-    @State private var dockedHeight: CGFloat = 600
+    /// The viewer's measured height, which the photo box has to fit inside (see `photoHeight`).
+    /// `nil` until the first layout pass reports it.
+    @State private var containerHeight: CGFloat?
     /// The rack row's own measured width, for its edge-fade mask.
     @State private var rackWidth: CGFloat = 393
     /// A private namespace for the rack's OWN frame views. Never wired to a real navigation
@@ -533,7 +534,7 @@ struct PhotoPagerView: View {
             }
         }
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { screenWidth = $0 }
-        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { dockedHeight = $0 }
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { containerHeight = $0 }
         .ignoresSafeArea(docked ? [] : .container)
         .statusBarHidden(!docked)
         // This pager is a fullScreenCover painting over MainTabView's capsule host, and
@@ -1318,6 +1319,11 @@ struct PhotoPagerView: View {
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
+            // The pages take the box's full width wherever the box sits. Without this a page
+            // shrinks by however much of the box overlaps a safe-area inset: on the Duo's outer
+            // display the system's own column down the right edge is one, and each page came out
+            // ~9pt narrower than the box, so the next frame showed as a sliver beside this one.
+            .ignoresSafeArea()
             // Explicit frame directly on the TabView, matching `FeedUnitCard.pager` (fixed
             // literal size for night-rack; flexible max-fill for the roll/widget path), rather
             // than relying on an ancestor to constrain it. See `pageFramed`. Rounded to 12pt in
@@ -1572,14 +1578,25 @@ struct PhotoPagerView: View {
     /// card gutter exactly. This deliberately overrides the Darkroom redesign's original
     /// full-bleed-square spec for the night-rack photo box (owner-ratified 2026-08-26; the
     /// rounded, inset treatment below is the owner's later call, from a device screenshot).
-    private var photoWidth: CGFloat { docked ? photoHeight * 3 / 4 : max(1, screenWidth - 32) }
+    private var photoWidth: CGFloat { photoHeight * 3 / 4 }
+    /// Width-bound at 3:4, unless that leaves too little height for everything else: then the box
+    /// keeps its 3:4 and fits the height left once the header, the strip and the status row have
+    /// theirs. Docked on the Duo the panel is shorter than a phone. Full screen, the Duo's outer
+    /// display is too: width-bound there the box was 579pt tall on a 678pt display, so the header
+    /// went off the top, the strip off the bottom, and the next frame showed at the side. Phones
+    /// stay width-bound (the cap only bites below about 760pt tall: the SE, and the Duo).
+    /// Until the height is measured the full-screen box is width-bound, so a phone never paints
+    /// a small box and grows it on open; the docked one keeps its old 600pt first guess.
     private var photoHeight: CGFloat {
         let full = max(1, screenWidth - 32) * 4 / 3
-        // Docked on the Duo, the panel is shorter than a phone: the box keeps its 3:4 and fits
-        // the height left once the header, the strip and the status row have theirs.
-        return docked ? max(1, min(full, dockedHeight - Self.dockedChromeHeight)) : full
+        let height = containerHeight ?? (docked ? 600 : .infinity)
+        let chrome = docked ? Self.dockedChromeHeight : Self.fullScreenChromeHeight
+        return max(1, min(full, height - chrome))
     }
     private static let dockedChromeHeight: CGFloat = 190
+    /// Full screen: the header with its 60pt top inset (104), the photo's 8pt above and below,
+    /// the strip and status row (82), and 34pt under it, the home indicator's room.
+    private static let fullScreenChromeHeight: CGFloat = 236
 
     /// The night rack's own frame geometry, matching `FeedUnitCard.FilmStrip`'s exactly: 30pt
     /// frames, a 2pt gap, a 32pt pitch. Fixed at every count, same reasoning as the feed strip's
