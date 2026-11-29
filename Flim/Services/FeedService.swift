@@ -96,7 +96,10 @@ final class FeedService {
     // the last-loaded row's own place in the feed's order, and asking for "everything after that
     // point" rather than "rows N through M", makes both classes of drift impossible: inserting or
     // deleting anywhere in the list can never move where an already-anchored cursor points.
-    private let feedPageSize = 15
+    /// Posts per feed page. Page one is also what the Feed tab's dot judges before the feed
+    /// itself has loaded (`TabSignals.refresh`), so the two agree.
+    static let pageSize = 15
+    private let feedPageSize = FeedService.pageSize
     private var feedCursor: FeedCursor?
     var hasMoreFeed = true
     var isLoadingMoreFeed = false
@@ -409,15 +412,6 @@ final class FeedService {
 
         /// Whether a profile header should show the "Follows you" disclosure pill.
         static func showsFollowsYouBadge(followsMe: Bool) -> Bool { followsMe }
-    }
-
-    /// Unseen posts by people you follow across the whole seven-day window, and how many
-    /// people. Read as a yes/no for the Feed tab's dot at launch and on every foreground,
-    /// before the feed itself may have loaded. nil when the server could not answer.
-    func unseenCount() async -> (shots: Int, friends: Int)? {
-        struct Row: Decodable { let shots: Int; let friends: Int }
-        guard let row: Row = try? await supabase.rpc("feed_unseen_count").single().execute().value else { return nil }
-        return (row.shots, row.friends)
     }
 
     /// Returns whether the follow actually holds server-side, so a caller keeping its own
@@ -2060,9 +2054,10 @@ final class FeedService {
         return created != nil
     }
 
-    /// Fetches the feed without assigning it, used to check for new posts without disturbing
-    /// the current scroll position.
-    func peekFeed(currentUserId: UUID) async -> [FeedItem] {
+    /// Fetches the newest `limit` posts without assigning them: the "New posts" check (five is
+    /// plenty to compare the top), and the Feed tab's dot before the feed has loaded (a whole
+    /// page, `pageSize`).
+    func peekFeed(currentUserId: UUID, limit: Int = 5) async -> [FeedItem] {
         // The "new posts available" poll writes the follow graph too, so it needs the same guard
         // as the primary path. It returns early rather than returning stale items, because its
         // caller compares the result against the live feed to decide whether to show a banner.
@@ -2077,16 +2072,15 @@ final class FeedService {
         var authorIds = Array(followingIds)
         authorIds.append(currentUserId)   // your own posts show in your feed too
 
-        // Only the newest post's id is compared (for the "new posts" pill), so keep this light.
         let posts: [Post] = await QueryBatch.inChunks(authorIds.map(\.uuidString)) { chunk in
             (try? await supabase
             .from("posts").select()
             .in("user_id", values: chunk)
             .eq("hidden", value: false)
             .order("created_at", ascending: false)
-            .limit(5)
+            .limit(limit)
             .execute().value) ?? []
-        }.sorted { $0.createdAt > $1.createdAt }.prefix(5).map { $0 }
+        }.sorted { $0.createdAt > $1.createdAt }.prefix(limit).map { $0 }
 
         let visible = posts.filter { !blockedIds.contains($0.userId) }
         let profiles = await fetchProfiles(ids: Array(Set(visible.map(\.userId))))

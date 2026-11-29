@@ -347,6 +347,52 @@ final class ActivityDestinationTests: XCTestCase {
     }
 }
 
+/// Before the feed has loaded, the dot judges the feed's first page against this phone's marks,
+/// as the feed itself will: an old unseen shot further down lit it on every launch (2026-11-29).
+@Suite struct TabSignalsFirstPageTests {
+    let me = UUID()
+
+    func item(by author: UUID, ageInDays: Double = 0, id: UUID = UUID()) -> FeedItem {
+        let profile = UserProfile(id: author, username: "u", avatarPath: nil, bio: nil,
+                                  displayName: nil, coverPath: nil, createdAt: .now)
+        let at = Date.now.addingTimeInterval(-ageInDays * 86400)
+        return FeedItem(post: Post(id: id, userId: author, photoId: UUID(), storagePath: "full.jpg",
+                                   thumbPath: nil, feedPath: nil, takenAt: at, caption: nil, createdAt: at),
+                        author: profile)
+    }
+
+    @Test func aFirstPageAllSeenLeavesTheDotOff() {
+        let page = [item(by: UUID()), item(by: UUID())]
+        let shots = TabSignals.unseenOnFirstPage(page, currentUserId: me, isSeen: { _ in true })
+        #expect(shots == 0)
+        #expect(!TabSignals.feedDotAfterRefresh(unseenShots: shots, unreadActivity: 0, current: false))
+    }
+
+    @Test func aFriendsUnseenShotOnTheFirstPageLightsIt() {
+        let fresh = UUID()
+        let page = [item(by: UUID(), id: fresh), item(by: UUID())]
+        let shots = TabSignals.unseenOnFirstPage(page, currentUserId: me, isSeen: { $0 != fresh })
+        #expect(shots == 1)
+    }
+
+    @Test func yourOwnShotsNeverCount() {
+        let shots = TabSignals.unseenOnFirstPage([item(by: me)], currentUserId: me, isSeen: { _ in false })
+        #expect(shots == 0)
+    }
+
+    @Test func shotsPastTheFeedsSevenDaysNeverCount() {
+        let shots = TabSignals.unseenOnFirstPage([item(by: UUID(), ageInDays: 8)], currentUserId: me,
+                                                 isSeen: { _ in false })
+        #expect(shots == 0)
+    }
+
+    @Test func anEmptyOrFailedReadKeepsTheDotAsItWas() {
+        let shots = TabSignals.unseenOnFirstPage([], currentUserId: me, isSeen: { _ in false })
+        #expect(shots == nil)
+        #expect(TabSignals.feedDotAfterRefresh(unseenShots: shots, unreadActivity: 0, current: true))
+    }
+}
+
 final class TabSignalsTests: XCTestCase {
     func testFeedDotLightsForUnseenPostsOrUnreadActivity() {
         XCTAssertTrue(TabSignals.feedDot(unseen: true, unreadActivity: 0))
