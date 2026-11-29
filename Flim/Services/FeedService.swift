@@ -501,12 +501,13 @@ final class FeedService {
         struct Params: Encodable { let p_requester: UUID }
         let epoch = AccountEpoch.current
         do {
-            let _: Bool = try await supabase
+            let declined: Bool = try await supabase
                 .rpc("decline_friend_request", params: Params(p_requester: requesterId))
                 .execute().value
-            // false = already gone (declined elsewhere, or they took it back): the same outcome.
-            if AccountEpoch.isCurrent(epoch) { followerIds.remove(requesterId) }
-            return true
+            // false means the server refused: the two are already friends, not that the
+            // request is already gone. Only a genuine decline removes it from the list.
+            if declined, AccountEpoch.isCurrent(epoch) { followerIds.remove(requesterId) }
+            return declined
         } catch {
             return false
         }
