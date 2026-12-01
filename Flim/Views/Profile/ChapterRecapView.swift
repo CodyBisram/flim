@@ -85,6 +85,11 @@ struct ChapterRecapView: View {
         let cover: UUID?
     }
     @State private var asFriendsSee = false
+    /// The box's scroll area, and the title and button rows around its cover, measured so the
+    /// three fit on screen together (`boxCoverWidth`).
+    @State private var boxViewport: CGSize?
+    @State private var boxTitleHeight: CGFloat = 0
+    @State private var boxButtonsHeight: CGFloat = 0
     /// Freeze the preview's input when Play is tapped; an asynchronous read must not move a pager.
     @State private var previewPlayback: [ChapterPhoto]?
 
@@ -437,8 +442,11 @@ struct ChapterRecapView: View {
                             .lineLimit(1)
                     }
                     .padding(.top, 4)
+                    .frame(maxWidth: boxCoverWidth)
+                    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { boxTitleHeight = $0 }
 
                     boxCover
+                        .frame(width: boxCoverWidth)
                         .padding(.top, 14)
 
                     boxButtonLayout {
@@ -482,6 +490,8 @@ struct ChapterRecapView: View {
                             .accessibilityLabel("Share as a contact sheet")
                         }
                     }
+                    .frame(maxWidth: boxCoverWidth)
+                    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { boxButtonsHeight = $0 }
                     .padding(.top, 14)
 
                     if !asFriendsSee, let note = viewModel.contactSheetNote {
@@ -554,6 +564,7 @@ struct ChapterRecapView: View {
                 .padding(.bottom, 32)
             }
             .scrollIndicators(.hidden)
+            .onGeometryChange(for: CGSize.self, of: { $0.size }) { boxViewport = $0 }
         }
         // Keyed on the month's list: the load lands after the box first appears.
         .task(id: "\(viewModel.monthPhotos.count)-\(savingBox)") {
@@ -605,6 +616,28 @@ struct ChapterRecapView: View {
     private var boxButtonLayout: AnyLayout {
         typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
     }
+
+    /// The cover's width, and so the title and button rows' too: the column's full width, unless
+    /// that cover would push Play off the bottom. Someone else's month opens full screen on the
+    /// Duo's open display, and held sideways a full-width 3:2 cover was taller than the screen
+    /// left for it (2026-12-01).
+    private var boxCoverWidth: CGFloat? {
+        guard let boxViewport else { return nil }
+        return Self.boxCoverWidth(columnWidth: boxViewport.width - 48, viewportHeight: boxViewport.height,
+                                  rowsAround: boxTitleHeight + boxButtonsHeight)
+    }
+
+    /// Pure: the widest 3:2 cover that leaves room for the rows around it (`rowsAround`, plus
+    /// their spacing and a margin), never wider than the column and never narrower than
+    /// `minBoxCoverWidth`, below which very large text scrolls instead.
+    static func boxCoverWidth(columnWidth: CGFloat, viewportHeight: CGFloat, rowsAround: CGFloat) -> CGFloat {
+        let column = max(1, columnWidth)
+        let fits = (viewportHeight - rowsAround - boxCoverSpacing) * 3 / 2
+        return min(column, max(min(column, minBoxCoverWidth), fits))
+    }
+    /// The gaps above the title, cover and buttons (4 + 14 + 14), and 16 under Play.
+    static let boxCoverSpacing: CGFloat = 48
+    static let minBoxCoverWidth: CGFloat = 300
 
     /// The box's cover: the month's first cover shot, its stamp, and a play mark; a tap plays.
     private var boxCover: some View {
