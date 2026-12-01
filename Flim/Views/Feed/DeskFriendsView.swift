@@ -275,25 +275,31 @@ struct DeskFriendsView: View {
         await feed.loadFollowing(userId: uid)
         await feed.loadFollowers(userId: uid)
         await feed.loadBlocked(userId: uid)
-        async let a = feed.fetchFollowers(of: uid)
-        async let b = feed.fetchFollowingProfiles(of: uid)
+        async let a = feed.fetchFollowersIfRead(of: uid)
+        async let b = feed.fetchFollowingProfilesIfRead(of: uid)
         let fetchedFollowers = await a
         let fetchedFollowing = await b
-        // Both reads read a failure as empty, so nobody at all never wipes lists on screen.
-        if !(fetchedFollowers.isEmpty && fetchedFollowing.isEmpty) || (followers.isEmpty && following.isEmpty) {
-            followers = fetchedFollowers
-            following = fetchedFollowing
-        }
+        // Each half replaces what is on screen only when its read landed, so a failure keeps the
+        // list and a genuine nobody clears it. Both read as empty on failure before, so the old
+        // guard could not clear a request taken back once the lists had anyone in them, and a
+        // half that failed alone emptied its list (review, 2026-11-19).
+        if let fetchedFollowers { followers = fetchedFollowers }
+        if let fetchedFollowing { following = fetchedFollowing }
         loaded = true
-        feed.cacheFriendsLists(userId: uid, followers: followers, following: following)
+        feed.cacheFriendsLists(userId: uid, followers: followers, following: following,
+                               confirmed: fetchedFollowers != nil && fetchedFollowing != nil)
     }
 
     private func decline(_ person: UserProfile) {
         Haptics.tap()
         Task {
-            if await feed.declineRequest(from: person.id) {
+            switch await feed.declineRequest(from: person.id) {
+            case .declined:
                 withAnimation { followers.removeAll { $0.id == person.id } }
-            } else {
+            case .unchanged:
+                // Already gone, or friends now (added back on another phone): the lists say which.
+                await load()
+            case .failed:
                 showNotice("That didn't go through. Check your connection and try again.")
             }
         }

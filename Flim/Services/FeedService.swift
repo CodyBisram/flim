@@ -148,11 +148,13 @@ final class FeedService {
     }
 
     /// Friends' lists after a load, kept for the next visit and the next launch. A load that came
-    /// back with nobody at all (`fetchFollowers` reads a failure as empty) never replaces lists
-    /// that had people in them.
-    func cacheFriendsLists(userId: UUID, followers: [UserProfile], following: [UserProfile]) {
+    /// back with nobody at all never replaces lists that had people in them, unless both reads
+    /// are known to have landed (`confirmed`): then nobody is the truth, and keeping the old
+    /// lists kept a withdrawn request on screen and on disk for good (review, 2026-11-19).
+    func cacheFriendsLists(userId: UUID, followers: [UserProfile], following: [UserProfile],
+                           confirmed: Bool = false) {
         guard graphOwner == nil || graphOwner == userId else { return }
-        if followers.isEmpty, following.isEmpty, let known = friendsLists,
+        if !confirmed, followers.isEmpty, following.isEmpty, let known = friendsLists,
            !known.followers.isEmpty || !known.following.isEmpty { return }
         graphOwner = userId
         friendsLists = (followers, following)
@@ -231,11 +233,17 @@ final class FeedService {
         let epoch = AccountEpoch.current
         let followers = await fetchFollowerIds(userId: userId)
         guard AccountEpoch.isCurrent(epoch) else { return false }
-        // A failed read keeps the last known set, the same rule as `applyFollowingRead`: an
-        // empty one would drop every "Follows you" badge and "Follow back" label on screen.
+        if graphOwner == nil { graphOwner = userId }
+        return applyFollowersRead(followers)
+    }
+
+    /// The one writer of a followers READ into `followerIds`, the twin of `applyFollowingRead`.
+    /// A failed read (`nil`) keeps the last known set: an empty one would drop every "Follows
+    /// you" badge and "Follow back" label on screen.
+    @discardableResult
+    func applyFollowersRead(_ followers: Set<UUID>?) -> Bool {
         guard let followers else { return false }
         followerIds = followers
-        if graphOwner == nil { graphOwner = userId }
         followersReadPending = false
         if followSetsFromCache { followSetsFromCache = followingReadPending }
         persistGraph()
@@ -427,14 +435,14 @@ final class FeedService {
         do {
             try await supabase.from("follows")
                 .insert(F(follower_id: userId, following_id: targetId)).execute()
-            if AccountEpoch.isCurrent(epoch) { confirmedFollowingIds.insert(targetId) }
+            if AccountEpoch.isCurrent(epoch) { confirmedFollowingIds.insert(targetId); persistGraph() }
             return true
         } catch let error as PostgrestError where error.code == "23505" {
             // follows' PK is (follower_id, following_id): a duplicate insert means the row
             // already exists server-side (e.g. a stale followingIds read racing this call), so
             // the desired end state already holds, leave the optimistic insert in place rather
             // than rolling back a follow that's actually there.
-            if AccountEpoch.isCurrent(epoch) { confirmedFollowingIds.insert(targetId) }
+            if AccountEpoch.isCurrent(epoch) { confirmedFollowingIds.insert(targetId); persistGraph() }
             return true
         } catch {
             // The insert never landed (offline, RLS), without this the button was stuck
@@ -450,6 +458,7 @@ final class FeedService {
     func noteFollowMadeElsewhere(_ targetId: UUID) {
         followingIds.insert(targetId)
         confirmedFollowingIds.insert(targetId)
+        persistGraph()
     }
 
     /// A reaction written outside this service (a reaction button under a notification), shown as
@@ -478,7 +487,14 @@ final class FeedService {
                 .eq("follower_id", value: userId.uuidString)
                 .eq("following_id", value: targetId.uuidString)
                 .execute()
-            if AccountEpoch.isCurrent(epoch) { confirmedFollowingIds.remove(targetId) }
+            if AccountEpoch.isCurrent(epoch) {
+                confirmedFollowingIds.remove(targetId)
+                if var lists = friendsLists {
+                    lists.following.removeAll { $0.id == targetId }
+                    friendsLists = lists
+                }
+                persistGraph()
+            }
             return true
         } catch {
             // Same as above, mirrored: the delete never landed, so put the follow back.
@@ -487,23 +503,43 @@ final class FeedService {
         }
     }
 
+    /// What a decline did. `.unchanged` is the server removing nothing: the request was already
+    /// gone (declined on another phone, or taken back), or you are friends now because you added
+    /// them back somewhere else, which the server refuses to undo. The caller reads the lists
+    /// again rather than guess which.
+    enum DeclineOutcome: Equatable { case declined, unchanged, failed }
+
     /// Declines someone's friend request (1.7.11): deletes THEIR follow of you, which RLS lets
     /// only `decline_friend_request` do. Quiet: no push, their button goes back to Add friend.
     /// The server removes only a pending request, never a friendship. Not optimistic: the row
-    /// leaves the list when the server says it's gone.
-    func declineRequest(from requesterId: UUID) async -> Bool {
+    /// leaves the list when the server says it's gone, and the change is kept for the next
+    /// launch and the next Friends visit (`friendsLists`), or the request came back as live.
+    func declineRequest(from requesterId: UUID) async -> DeclineOutcome {
         struct Params: Encodable { let p_requester: UUID }
         let epoch = AccountEpoch.current
+        let removed: Bool
         do {
-            let _: Bool = try await supabase
+            removed = try await supabase
                 .rpc("decline_friend_request", params: Params(p_requester: requesterId))
                 .execute().value
-            // false = already gone (declined elsewhere, or they took it back): the same outcome.
-            if AccountEpoch.isCurrent(epoch) { followerIds.remove(requesterId) }
-            return true
         } catch {
-            return false
+            return .failed
         }
+        // Read as success, a refused decline took a friend off this phone's lists.
+        guard removed else { return .unchanged }
+        if AccountEpoch.isCurrent(epoch) { noteRequestDeclined(requesterId) }
+        return .declined
+    }
+
+    /// The local half of a decline the server made: the follower leaves the set and the cached
+    /// Friends lists, and both are written down.
+    func noteRequestDeclined(_ requesterId: UUID) {
+        followerIds.remove(requesterId)
+        if var lists = friendsLists {
+            lists.followers.removeAll { $0.id == requesterId }
+            friendsLists = lists
+        }
+        persistGraph()
     }
 
     /// Follows tables stay fully readable server-side (so counts aren't affected by blocks), but
@@ -513,26 +549,38 @@ final class FeedService {
     /// first, then the unique key within this filter as the tiebreaker, so pages past the
     /// first 1000 neither skip nor repeat anyone.
     func fetchFollowers(of userId: UUID) async -> [UserProfile] {
-        struct Row: Decodable { let follower_id: UUID }
-        let rows: [Row] = await QueryBatch.allPages { from, to in
-            (try? await supabase.from("follows").select("follower_id")
-                .eq("following_id", value: userId.uuidString)
-                .order("created_at", ascending: true)
-                .order("follower_id", ascending: true)
-                .range(from: from, to: to).execute().value) ?? []
-        }
-        return await orderedProfiles(rows.map(\.follower_id).filter { !blockedIds.contains($0) })
+        await fetchFollowersIfRead(of: userId) ?? []
     }
 
     func fetchFollowingProfiles(of userId: UUID) async -> [UserProfile] {
+        await fetchFollowingProfilesIfRead(of: userId) ?? []
+    }
+
+    /// `fetchFollowers`, with a failed read as `nil` rather than as nobody, for a screen that
+    /// must tell the two apart (Friends: a genuine nobody clears a withdrawn request, a failed
+    /// read keeps what is on screen). `nil` when any page fails, as a partial list is as wrong.
+    func fetchFollowersIfRead(of userId: UUID) async -> [UserProfile]? {
+        struct Row: Decodable { let follower_id: UUID }
+        guard let rows: [Row] = try? await QueryBatch.allPages({ from, to in
+            try await supabase.from("follows").select("follower_id")
+                .eq("following_id", value: userId.uuidString)
+                .order("created_at", ascending: true)
+                .order("follower_id", ascending: true)
+                .range(from: from, to: to).execute().value
+        }) else { return nil }
+        return await orderedProfiles(rows.map(\.follower_id).filter { !blockedIds.contains($0) })
+    }
+
+    /// `fetchFollowingProfiles`, with a failed read as `nil`; see `fetchFollowersIfRead`.
+    func fetchFollowingProfilesIfRead(of userId: UUID) async -> [UserProfile]? {
         struct Row: Decodable { let following_id: UUID }
-        let rows: [Row] = await QueryBatch.allPages { from, to in
-            (try? await supabase.from("follows").select("following_id")
+        guard let rows: [Row] = try? await QueryBatch.allPages({ from, to in
+            try await supabase.from("follows").select("following_id")
                 .eq("follower_id", value: userId.uuidString)
                 .order("created_at", ascending: true)
                 .order("following_id", ascending: true)
-                .range(from: from, to: to).execute().value) ?? []
-        }
+                .range(from: from, to: to).execute().value
+        }) else { return nil }
         return await orderedProfiles(rows.map(\.following_id).filter { !blockedIds.contains($0) })
     }
 

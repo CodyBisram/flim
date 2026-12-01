@@ -626,3 +626,72 @@ final class FeedServiceTests: XCTestCase {
         XCTAssertEqual(result.map(\.post.id), items.map(\.post.id))
     }
 }
+
+/// Friend requests after 1.7.11 (nightly review, 2026-11-19 and 11-25): a decline, a follow made
+/// elsewhere and a Friends load that genuinely found nobody all reach the copy kept on disk, so
+/// a relaunch or the next Friends visit never brings back what was just changed.
+@MainActor
+@Suite(.serialized) struct FriendGraphPersistenceTests {
+    private func person(_ id: UUID = UUID()) -> UserProfile {
+        UserProfile(id: id, username: "p", avatarPath: nil, bio: nil,
+                    displayName: nil, coverPath: nil, createdAt: .now)
+    }
+
+    /// A service whose graph belongs to `me` with both halves read, so it writes to disk.
+    private func service(me: UUID, followers: [UserProfile], following: [UserProfile]) -> FeedService {
+        let service = FeedService()
+        service.cacheFriendsLists(userId: me, followers: followers, following: following, confirmed: true)
+        service.applyFollowingRead(Set(following.map(\.id)))
+        service.applyFollowersRead(Set(followers.map(\.id)))
+        return service
+    }
+
+    private func forget(_ me: UUID) {
+        guard let root = SocialGraphCache.defaultRoot() else { return }
+        try? FileManager.default.removeItem(at: root.appendingPathComponent("\(me.uuidString.lowercased()).json"))
+    }
+
+    @Test func aDeclinedRequestLeavesTheListsAndTheDisk() {
+        let me = UUID(), asker = person()
+        defer { forget(me) }
+        let service = service(me: me, followers: [asker], following: [])
+
+        service.noteRequestDeclined(asker.id)
+
+        #expect(!service.followsMe(asker.id))
+        #expect(service.friendsLists?.followers.isEmpty == true)
+        let saved = SocialGraphCache.load(for: me)
+        #expect(saved?.followerIds.isEmpty == true)
+        #expect(saved?.followers?.isEmpty == true)
+    }
+
+    @Test func aFollowMadeElsewhereReachesTheDisk() {
+        let me = UUID(), friend = UUID()
+        defer { forget(me) }
+        let service = service(me: me, followers: [], following: [])
+
+        service.noteFollowMadeElsewhere(friend)
+
+        #expect(SocialGraphCache.load(for: me)?.followingIds == [friend])
+    }
+
+    @Test func aFriendsLoadThatFoundNobodyReplacesTheListsWhenBothReadsLanded() {
+        let me = UUID()
+        defer { forget(me) }
+        let service = service(me: me, followers: [person()], following: [])
+
+        service.cacheFriendsLists(userId: me, followers: [], following: [], confirmed: true)
+
+        #expect(service.friendsLists?.followers.isEmpty == true)
+    }
+
+    @Test func anUnconfirmedEmptyLoadStillKeepsTheLists() {
+        let me = UUID()
+        defer { forget(me) }
+        let service = service(me: me, followers: [person()], following: [])
+
+        service.cacheFriendsLists(userId: me, followers: [], following: [])
+
+        #expect(service.friendsLists?.followers.count == 1)
+    }
+}

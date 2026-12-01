@@ -69,7 +69,9 @@ struct UserPageView: View {
     /// 1.7.1: your seals docked left of the fold on the Duo's open display, in place of the
     /// Seals sheet, with a seal's card over the right column.
     @State private var dockedSeals: SealsDrawer?
-    /// The docked drawer, handed to the Seals sheet when the Duo folds, open card and all.
+    /// The drawer the Seals sheet shows (1.7): made by the page, not the sheet, so it can move
+    /// between the sheet and the dock either way, open card and all. Folding hands the docked
+    /// drawer here; unfolding hands this one back to the dock.
     @State private var handedOffSeals: SealsDrawer?
     /// 1.7.1: the card for the seal beside someone else's name. On the phone and the Duo's outer
     /// display it covers the screen (`coverSealCard`); on the open display it sits in the right
@@ -476,6 +478,12 @@ struct UserPageView: View {
                     handedOffSeals = drawer
                     dockedSeals = nil
                     showBadgePicker = true
+                }
+                // And back: unfolding with the Seals sheet up docks the same drawer left of the
+                // fold. Without this the sheet stayed over the open display (review, 2026-11-25).
+                if docks, showBadgePicker, AppInfo.is17 {
+                    dockedSeals = handedOffSeals ?? makeSealsDrawer(loading: true)
+                    showBadgePicker = false
                 }
                 guard !docks, let chapter = dockedChapter else { return }
                 dockedChapter = nil
@@ -955,7 +963,7 @@ struct UserPageView: View {
             if isSelf, unseenBadgeCount > 0 {
                 Button {
                     Haptics.tap()
-                    showBadgePicker = true
+                    presentSealsSheet()
                 } label: {
                     // Singular stays wordless rather than "1 new badge to see": a leading "1"
                     // reads as a counter on something that is really an invitation. Past one, the
@@ -1081,11 +1089,23 @@ struct UserPageView: View {
     /// list docked left of the fold (Blend 5, 1d).
     private func openSeals() {
         Haptics.tap()
-        guard docksMonths else { showBadgePicker = true; return }
+        guard docksMonths else { presentSealsSheet(); return }
+        dockedSeals = makeSealsDrawer(loading: true)
+    }
+
+    /// A live drawer of your seals, saves reloading the page.
+    private func makeSealsDrawer(loading: Bool) -> SealsDrawer {
         let drawer = SealsDrawer.live(auth: auth, feed: feed, signupNumber: profile?.signupOrdinal)
         drawer.onSaved = { Task { await load() } }
-        dockedSeals = drawer
-        Task { await drawer.load() }
+        if loading { Task { await drawer.load() } }
+        return drawer
+    }
+
+    /// The Seals sheet, on a drawer the page holds (`handedOffSeals`) so unfolding the Duo can
+    /// dock it. 1.6's picker has no drawer.
+    private func presentSealsSheet() {
+        if AppInfo.is17 { handedOffSeals = makeSealsDrawer(loading: true) }
+        showBadgePicker = true
     }
 
     private func closeDockedSeals() {

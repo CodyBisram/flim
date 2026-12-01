@@ -498,14 +498,31 @@ struct ActivityFeedView: View {
     private func declineRequest(_ actor: UserProfile) {
         Haptics.tap()
         Task {
-            if await feed.declineRequest(from: actor.id) {
+            switch await feed.declineRequest(from: actor.id) {
+            case .declined:
                 withAnimation {
                     items.removeAll { item in
                         if case .follow = item.kind { return item.actor?.id == actor.id }
                         return false
                     }
                 }
-            } else {
+            case .unchanged:
+                // Nothing to remove: the request was already gone, or you added them back on
+                // another phone and are friends. The follow sets say which; a friend's row
+                // loses its buttons (`followBackControl`) once you follow them.
+                if let uid = auth.currentUser?.id {
+                    await feed.loadFollowing(userId: uid)
+                    await feed.loadFollowers(userId: uid)
+                }
+                if !feed.isFollowing(actor.id), !feed.followsMe(actor.id) {
+                    withAnimation {
+                        items.removeAll { item in
+                            if case .follow = item.kind { return item.actor?.id == actor.id }
+                            return false
+                        }
+                    }
+                }
+            case .failed:
                 Haptics.error()
                 showToast("That didn't go through. Check your connection and try again.")
             }
