@@ -49,6 +49,7 @@
 		126A90D9E5D9A9E72296B188 /* GlassIconButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A73CD00FB6380106FB577C3 /* GlassIconButton.swift */; };
 		13077C58922A8AD9BE4986CB /* RemotePushDetachOrderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8F5BB7B72FD846A7301FCB0 /* RemotePushDetachOrderTests.swift */; };
 		1327A206130E2B17775AFE56 /* EmojiCatalogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2089CA6DE2924FA1349B5C0C /* EmojiCatalogTests.swift */; };
+		1329A630273DBC8A3FD45677 /* RevealHighlightsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11A24CFC4E02F438CBBBC628 /* RevealHighlightsTests.swift */; };
 		13B1556B0A335B6CA633379C /* ChapterCurator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D39043413989E19EE820BEA /* ChapterCurator.swift */; };
 		1529DA83A8F81093027FE732 /* RollRevealCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3160152C151C46D58498F19D /* RollRevealCard.swift */; };
 		156318788528259D05333A6E /* RevealCoverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E46251D578F2FFDDCF93A27 /* RevealCoverTests.swift */; };
@@ -327,6 +328,7 @@
 		C148F7BA4A414882FA46D506 /* ReviewPromptTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EACE56C8FD4EC6E75942072 /* ReviewPromptTests.swift */; };
 		C1DEFCC86B7878795ECF25B3 /* V2Spotlight.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4D431746A80DFF3B6CEEB80 /* V2Spotlight.swift */; };
 		C284CAB6E1E4B68DD90A2B20 /* EmojiSuggestionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41A387A8908C61FB39ABB6DB /* EmojiSuggestionTests.swift */; };
+		C40613792C28CAC7D39EE91F /* RevealHighlights.swift in Sources */ = {isa = PBXBuildFile; fileRef = A660C5E1EEC3B6120339BD0B /* RevealHighlights.swift */; };
 		C4599B50B1699E2971A353FF /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A093E4509E9F7972F5B26E7 /* MainTabView.swift */; };
 		C5019D33058E6895C02A2BF7 /* DarkroomRackView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFA9C65A961FE978AB5AB452 /* DarkroomRackView.swift */; };
 		C539D0CE6C29A43C779AA265 /* PhotoService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01ECCD46517220EBFD0EC621 /* PhotoService.swift */; };
@@ -517,6 +519,7 @@
 		10B75AD91C0B29FD1EDD0513 /* V2Darkroom.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = V2Darkroom.swift; sourceTree = "<group>"; };
 		1125F53475E0D5FCE1C5ACC2 /* CommentThreadsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommentThreadsTests.swift; sourceTree = "<group>"; };
 		113E2F3628E3CD77571BD494 /* NotificationActionsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationActionsTests.swift; sourceTree = "<group>"; };
+		11A24CFC4E02F438CBBBC628 /* RevealHighlightsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RevealHighlightsTests.swift; sourceTree = "<group>"; };
 		11A829D912030FA62BCF3EDD /* emoji-keywords.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "emoji-keywords.txt"; sourceTree = "<group>"; };
 		121F65D393ABD1CC13DA0186 /* SplashView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SplashView.swift; sourceTree = "<group>"; };
 		12F1117E64BF0C3FA394F98A /* BadgeSwapLineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BadgeSwapLineTests.swift; sourceTree = "<group>"; };
@@ -766,6 +769,7 @@
 		A51C3AC7DC2AEC16BA152EA4 /* NotifPrimerPresentationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotifPrimerPresentationTests.swift; sourceTree = "<group>"; };
 		A55EE255B01DDE0DB5549A0C /* flim_spotlight.caf */ = {isa = PBXFileReference; path = flim_spotlight.caf; sourceTree = "<group>"; };
 		A6125E1C00C3AD4E405ED3CB /* V2DemoHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = V2DemoHost.swift; sourceTree = "<group>"; };
+		A660C5E1EEC3B6120339BD0B /* RevealHighlights.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RevealHighlights.swift; sourceTree = "<group>"; };
 		A923FA718B31337070352717 /* RevealPacingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RevealPacingTests.swift; sourceTree = "<group>"; };
 		AAB338D99E6E3C7278DE9CFA /* Flim.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Flim.entitlements; sourceTree = "<group>"; };
 		ABE9BA20CF1F6844CD64B78B /* ProfileIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileIdentity.swift; sourceTree = "<group>"; };
@@ -1066,6 +1070,7 @@
 				E1FE0CA9740ADF71705FBD37 /* QuickTagChips.swift */,
 				792B11BFCD767C04628A64C4 /* ReactionGlyph.swift */,
 				C8C2F70774B76385A97528D7 /* RevealCover.swift */,
+				A660C5E1EEC3B6120339BD0B /* RevealHighlights.swift */,
 				E4793701D6105661DA70B4C5 /* RevealPacing.swift */,
 				7A0B87FE1069C71306456DFF /* Roll.swift */,
 				A4245DD3CF7CE2C57E658EAA /* RollImminence.swift */,
@@ -1482,6 +1487,7 @@
 				8B6A3822D00FEFEAFA5350A4 /* RestorableOverrideTests.swift */,
 				4E46251D578F2FFDDCF93A27 /* RevealCoverTests.swift */,
 				F1E4DBE18F0676BDDE852EDD /* RevealDeadFrameTests.swift */,
+				11A24CFC4E02F438CBBBC628 /* RevealHighlightsTests.swift */,
 				A923FA718B31337070352717 /* RevealPacingTests.swift */,
 				1EA7BE7861AAE3A37C3729F8 /* ReviewerSignInTests.swift */,
 				1EACE56C8FD4EC6E75942072 /* ReviewPromptTests.swift */,
@@ -1828,6 +1834,7 @@
 				6E78458BFD1351B8EC1E1117 /* RestorableOverrideTests.swift in Sources */,
 				156318788528259D05333A6E /* RevealCoverTests.swift in Sources */,
 				7AEA70DB953FC0E2CA354145 /* RevealDeadFrameTests.swift in Sources */,
+				1329A630273DBC8A3FD45677 /* RevealHighlightsTests.swift in Sources */,
 				E5B151EFEC27FA9D3CB5233A /* RevealPacingTests.swift in Sources */,
 				C148F7BA4A414882FA46D506 /* ReviewPromptTests.swift in Sources */,
 				920BFC8ACEA1520367FF1A6B /* ReviewerSignInTests.swift in Sources */,
@@ -2032,6 +2039,7 @@
 				BC9339EF423E0344336A96EF /* RemotePush.swift in Sources */,
 				93AF4DC60B300A9DECFE8319 /* RestorableOverride.swift in Sources */,
 				EB68FF079329A5B42211E166 /* RevealCover.swift in Sources */,
+				C40613792C28CAC7D39EE91F /* RevealHighlights.swift in Sources */,
 				736A395F1D60C6C8348E4706 /* RevealPacing.swift in Sources */,
 				6223DDF3BA73B36A802E32D2 /* ReviewPrompt.swift in Sources */,
 				797F45D1845741442F34B435 /* ReviewerSignInSheet.swift in Sources */,
@@ -2188,7 +2196,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.7.12;
+				MARKETING_VERSION = 1.7.13;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(FLIM_BUNDLE_ID).RollActivityWidget";
 				PROVISIONING_PROFILE_SPECIFIER = "match AppStore $(FLIM_BUNDLE_ID).RollActivityWidget";
 				SDKROOT = iphoneos;
@@ -2276,7 +2284,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.7.12;
+				MARKETING_VERSION = 1.7.13;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(FLIM_BUNDLE_ID).RollActivityWidget";
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
@@ -2389,7 +2397,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.7.12;
+				MARKETING_VERSION = 1.7.13;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(FLIM_BUNDLE_ID).NotificationService";
 				PROVISIONING_PROFILE_SPECIFIER = "match AppStore $(FLIM_BUNDLE_ID).NotificationService";
 				SDKROOT = iphoneos;
@@ -2456,7 +2464,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.7.12;
+				MARKETING_VERSION = 1.7.13;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(FLIM_BUNDLE_ID)";
 				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG FLIM_17";
@@ -2589,7 +2597,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.7.12;
+				MARKETING_VERSION = 1.7.13;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(FLIM_BUNDLE_ID).RollActivityWidget";
 				PROVISIONING_PROFILE_SPECIFIER = "match AppStore $(FLIM_BUNDLE_ID).RollActivityWidget";
 				SDKROOT = iphoneos;
@@ -2633,7 +2641,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.7.12;
+				MARKETING_VERSION = 1.7.13;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(FLIM_BUNDLE_ID).RollActivityWidget";
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
@@ -2661,7 +2669,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.7.12;
+				MARKETING_VERSION = 1.7.13;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(FLIM_BUNDLE_ID)";
 				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG FLIM_17";
@@ -2767,7 +2775,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.7.12;
+				MARKETING_VERSION = 1.7.13;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(FLIM_BUNDLE_ID).NotificationService";
 				PROVISIONING_PROFILE_SPECIFIER = "match AppStore $(FLIM_BUNDLE_ID).NotificationService";
 				SDKROOT = iphoneos;
@@ -2796,7 +2804,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.7.12;
+				MARKETING_VERSION = 1.7.13;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(FLIM_BUNDLE_ID)";
 				PROVISIONING_PROFILE_SPECIFIER = "match AppStore $(FLIM_BUNDLE_ID)";
 				SDKROOT = iphoneos;
@@ -2820,7 +2828,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.7.12;
+				MARKETING_VERSION = 1.7.13;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(FLIM_BUNDLE_ID).NotificationService";
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
@@ -2843,7 +2851,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.7.12;
+				MARKETING_VERSION = 1.7.13;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(FLIM_BUNDLE_ID).NotificationService";
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
@@ -2872,7 +2880,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.7.12;
+				MARKETING_VERSION = 1.7.13;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(FLIM_BUNDLE_ID)";
 				PROVISIONING_PROFILE_SPECIFIER = "match AppStore $(FLIM_BUNDLE_ID)";
 				SDKROOT = iphoneos;

@@ -1260,8 +1260,10 @@ struct PhotoPagerView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         // Opaque: the caption being written is the content of this bar, not a control over
-        // the photograph, so the frame behind it must not show through the text.
-        .background(FlimTheme.surface)
+        // the photograph, so the frame behind it must not show through the text. Down behind
+        // the keyboard too: iOS 26's keyboard has large rounded top corners, and a fill that
+        // stopped at its top edge showed the desk in both corners under the bar.
+        .background(FlimTheme.surface.ignoresSafeArea(edges: .bottom))
     }
 
     // MARK: - Pager
@@ -1462,18 +1464,8 @@ struct PhotoPagerView: View {
         .modifier(PageFrameModifier(fixed: showsNightRack ? CGSize(width: photoWidth, height: photoHeight) : nil,
                                      aspect: showsRollRack ? 3.0 / 4.0 : nil,
                                      cornerRadius: showsAnyRack ? 12 : 0))
-        // 1.7: the date stamp in the frame's corner, as the screening draws every frame (3e).
-        .overlay(alignment: .bottomTrailing) {
-            if showsRollRack, AppInfo.is17 {
-                Text(DeskType.stamp(photo.takenAt))
-                    .font(DeskType.data(13))
-                    .foregroundStyle(accent)
-                    .shadow(color: .black.opacity(0.5), radius: 2)
-                    .padding(12)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
-        }
+        // No date stamp on a roll's frames: the roll is one day, and the stamp in the user's
+        // accent read as a mark on the photograph (owner, 2026-12-05). Same in the reveal.
     }
 
     #if DEBUG

@@ -10,13 +10,16 @@ struct RollDetailDemoFixture {
     /// Who is in the roll, by username, so the sealed box (Blend 1, 3d) has people to list.
     var memberNames: [UUID: String] = [:]
 
-    /// A developed roll of nine frames by default; with `developing`, the same roll before its
-    /// reveal, every frame still dark.
+    /// A developed roll of nine frames by default (`-fixtureRollCount N` for a bigger one, to see
+    /// the reveal's highlights reel); with `developing`, the same roll before its reveal, every
+    /// frame still dark.
     static func make(developing: Bool) -> RollDetailDemoFixture {
         let owner = UUID(uuidString: "00000000-0000-0000-0000-000000009200") ?? UUID()
         let created = Date.now.addingTimeInterval(developing ? -3600 : -86_400)
         let reveal = developing ? Date.now.addingTimeInterval(4 * 3600) : created.addingTimeInterval(12 * 3600)
-        let roll = Roll(id: UUID(uuidString: "00000000-0000-0000-0000-000000009201") ?? UUID(),
+        // A big fixture roll is a new roll every launch, so its reveal starts unwatched.
+        let big = UserDefaults.standard.integer(forKey: "fixtureRollCount") > 9
+        let roll = Roll(id: big ? UUID() : (UUID(uuidString: "00000000-0000-0000-0000-000000009201") ?? UUID()),
                         // `-fixtureRollName "Bali week"` for screenshots; tests use the default.
                         name: UserDefaults.standard.string(forKey: "fixtureRollName") ?? "Test, day 2",
                         inviteCode: "BALI26", createdBy: owner,
@@ -27,15 +30,16 @@ struct RollDetailDemoFixture {
         let people = names.indices.map { $0 == 0 ? owner : (UUID(uuidString: String(format: "00000000-0000-0000-0000-0000000093%02d", $0)) ?? UUID()) }
         // Nadia shot the most and Noor nothing yet, as the board draws it.
         let shooters = [1, 1, 1, 2, 2, 0, 3, 1, 2]
-        for index in 0..<9 {
+        let frameCount = max(9, UserDefaults.standard.integer(forKey: "fixtureRollCount"))
+        for index in 0..<frameCount {
             let id = UUID()
             let path = "rollDetailDemo/p\(index).jpg"
-            photos.append(Photo(id: id, userId: people[shooters[index]], rollId: roll.id, storagePath: path,
+            photos.append(Photo(id: id, userId: people[shooters[index % shooters.count]], rollId: roll.id, storagePath: path,
                                 thumbPath: path, feedPath: path,
                                 takenAt: created.addingTimeInterval(TimeInterval(600 * (index + 1))),
                                 developsAt: reveal, isDeveloped: !developing, caption: nil, isSorted: true))
             let file = FileManager.default.temporaryDirectory.appendingPathComponent("rollDetailDemo-\(index).jpg")
-            if let data = gradient(hue: CGFloat(index) / 9).jpegData(compressionQuality: 0.85),
+            if let data = gradient(hue: CGFloat(index % 9) / 9).jpegData(compressionQuality: 0.85),
                (try? data.write(to: file)) != nil {
                 urls[id] = file
             }

@@ -180,8 +180,10 @@ struct PhotoCommentsSheet: View {
             // it the composer's own padding renders as bare sheet surface, so the field appears
             // to float above a gap rather than being attached to the keys. `CommentsSheet` has
             // the same bar. Opaque, not material: material here is glass on glass on iOS 26,
-            // where the sheet is already glass.
-            .background(FlimTheme.sheetTile)
+            // where the sheet is already glass. Runs on down behind the keyboard: iOS 26's
+            // keyboard has large rounded top corners, and a fill that stopped at its top edge
+            // left the sheet's ground showing in both corners, a bar floating above the keys.
+            .background(FlimTheme.sheetTile.ignoresSafeArea(edges: .bottom))
             // The banner's X cancels the reply, and with it the thread it was going into.
             .onChange(of: replyTarget) { _, new in
                 if new == nil { replyParentId = nil }

@@ -644,6 +644,33 @@ final class Desk17UITests: XCTestCase {
         XCTAssertTrue(play.waitForExistence(timeout: 5), "Back to the roll did not return to the roll")
     }
 
+    /// A big roll's reveal is a highlights reel (Epcot, 2026-12-04: 295 shots, a reveal nobody
+    /// finished, a Rolls dot that never went out). The cover says so, the header counts the reel,
+    /// and See all leaves for the roll from the first frame and counts as watched.
+    func testBigRollRevealIsAHighlightsReel() {
+        app.terminate()
+        app.launchArguments = ["-rollDetailDemo", "-desk", "paper", "-fixtureRollCount", "60"]
+        app.launch()
+        let play = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Play reveal'")).firstMatch
+        XCTAssertTrue(play.waitForExistence(timeout: 15), "the developed demo roll has no Play reveal")
+        play.tap()
+        let cover = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS 'Showing the best 30'")).firstMatch
+        XCTAssertTrue(cover.waitForExistence(timeout: 5), "the cover does not say the reel is trimmed")
+        shot("highlights_cover")
+        app.tap()   // past the opening card
+        XCTAssertTrue(app.staticTexts["Frame 1 of 30"].firstMatch.waitForExistence(timeout: 10),
+                      "the header does not count the reel")
+        let seeAll = app.buttons["See all 60 photos in the roll"].firstMatch
+        XCTAssertTrue(seeAll.waitForExistence(timeout: 5), "no See all on the first frame")
+        sleep(1)
+        shot("highlights_screening")
+        seeAll.tap()
+        let again = app.buttons["Play reveal again"].firstMatch
+        XCTAssertTrue(again.waitForExistence(timeout: 5), "See all did not land on the roll counted as watched")
+        shot("highlights_back_on_roll")
+    }
+
     /// The Seals sheet (Blend 5, 1a/1b): earned seals three across in their shapes, the rest
     /// pressed blind below with their progress. Tapping one opens its card (SealsUITests).
     func testSealsDrawerIsAGridOfSeals() {

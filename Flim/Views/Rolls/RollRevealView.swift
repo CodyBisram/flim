@@ -71,6 +71,10 @@ struct RollRevealView: View {
     /// Called when the reveal is genuinely finished, so the caller can burn its one-shot flag.
     /// Nothing else may write it: an abandoned reveal has to stay replayable.
     var onCompleted: (() -> Void)?
+    /// `onCompleted` has been called. "See all" reports completion itself before closing the
+    /// reveal (an `onChange` may not get to run on a view already on its way out), and the
+    /// `onChange` below then sees the same completion; this keeps it to one call.
+    @State private var reportedCompletion = false
     /// The natural moment for the next roll is the end of this one. Nil hides the button.
     var onStartAnother: (() -> Void)?
     /// Pinch-to-look on the current slide. Transient, so a zoom can never be left behind on a
@@ -155,7 +159,7 @@ struct RollRevealView: View {
         // last frame or tapping Done. An abandoned reveal (swipe-down, close, backgrounding)
         // leaves it unset, so the Ready band stays up and the roll replays from the cover.
         .onChange(of: viewModel.completed) { _, done in
-            if done { onCompleted?() }
+            if done { reportCompletion() }
         }
         // The rating prompt's reveal moment: the reveal genuinely finished, its last frame seen
         // (Done tapped early completes the reveal but is not this moment). Asked over the
@@ -238,6 +242,21 @@ struct RollRevealView: View {
         .padding(.bottom, 44)
     }
 
+    private func reportCompletion() {
+        guard !reportedCompletion else { return }
+        reportedCompletion = true
+        onCompleted?()
+    }
+
+    /// "See all" on a highlights reel: the whole roll instead of the rest of the reel. Counts as
+    /// watched (the dot and the auto-play both clear) and closes onto the roll's grid.
+    private func seeAll() {
+        Haptics.tap()
+        viewModel.finish(showingSummary: false)
+        reportCompletion()
+        dismiss()
+    }
+
     @ViewBuilder
     private var revealHeader: some View {
         if AppInfo.is17 { deskRevealHeader } else { v1RevealHeader }
@@ -269,6 +288,17 @@ struct RollRevealView: View {
                         .flimFont(15, weight: .semibold, relativeTo: .body)
                         .foregroundStyle(FlimTheme.ink(accent))
                 }
+                .expandTapTarget(top: 13, leading: 8, bottom: 13, trailing: 4)
+            } else if let highlights = viewModel.highlights {
+                // A highlights reel can be left for the whole roll from any frame, and that
+                // counts as watched: a big roll's reveal must never be the only way out of
+                // its own Rolls dot (Epcot, 2026-12-04).
+                Button(action: seeAll) {
+                    Text("See all")
+                        .flimFont(15, weight: .semibold, relativeTo: .body)
+                        .foregroundStyle(FlimTheme.ink(accent))
+                }
+                .accessibilityLabel("See all \(highlights.total) photos in the roll")
                 .expandTapTarget(top: 13, leading: 8, bottom: 13, trailing: 4)
             }
             Button { Haptics.tap(); dismiss() } label: {
@@ -378,17 +408,8 @@ struct RollRevealView: View {
         .clipShape(RoundedRectangle(cornerRadius: RevealPacing.frameCornerRadius))
         // Inside the clip and under the pinch, so the mark sits on the print and scales with it.
         .overlay(alignment: .topLeading) { burstMark(for: photo) }
-        // 1.7: the date stamp in the frame's corner, as the board draws every frame (3e).
-        .overlay(alignment: .bottomTrailing) {
-            if AppInfo.is17 {
-                Text(DeskType.stamp(photo.takenAt))
-                    .font(DeskType.data(13))
-                    .foregroundStyle(accent)
-                    .shadow(color: .black.opacity(0.5), radius: 2)
-                    .padding(12)
-                    .accessibilityHidden(true)
-            }
-        }
+        // No date stamp on the frame: every frame in a roll is from the same day, and the stamp
+        // in the user's accent read as a mark on the photograph (owner, 2026-12-05).
         .scaleEffect(photo.id == currentPhoto?.id ? revealZoom : 1, anchor: zoomAnchor)
         .padding(.horizontal, RevealPacing.frameHorizontalInset)
         .padding(.vertical, RevealPacing.frameVerticalInset)
@@ -779,7 +800,8 @@ struct RollRevealView: View {
         }
         .safeAreaInset(edge: .bottom) {
             Button { Haptics.tap(); dismiss() } label: {
-                Text("Back to the roll")
+                // After a highlights reel this is where the rest of the roll is.
+                Text(viewModel.highlights.map { "See all \($0.total)" } ?? "Back to the roll")
                     .flimFont(15, weight: .semibold, relativeTo: .body)
                     .foregroundStyle(FlimTheme.textPrimary)
                     .frame(maxWidth: .infinity, minHeight: 44)
@@ -1037,6 +1059,15 @@ struct RollRevealView: View {
                     .padding(.top, 5)
             }
 
+            // Said before the first frame, so a reel shorter than the roll's shot count reads as
+            // a choice, not as missing photos.
+            if let highlights = viewModel.highlights {
+                Text("Showing the best \(highlights.shown)")
+                    .flimFont(12.5, relativeTo: .footnote)
+                    .foregroundStyle(FlimTheme.textTertiary)
+                    .padding(.top, 5)
+            }
+
             Spacer()
 
             // Honest about the wait: it fills over the beat, and if the deck is slow it sits at
@@ -1051,7 +1082,7 @@ struct RollRevealView: View {
         }
         .transition(.opacity)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(rollName). \(viewModel.cover.metaLine). \(viewModel.cover.dateLine() ?? "") Tap to begin.")
+        .accessibilityLabel("\(rollName). \(viewModel.cover.metaLine). \(viewModel.cover.dateLine() ?? "") \(viewModel.highlights.map { "Showing the best \($0.shown). " } ?? "")Tap to begin.")
         .task {
             await viewModel.startCoverBeat()
         }

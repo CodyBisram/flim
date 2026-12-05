@@ -38,6 +38,12 @@ final class RollRevealViewModel {
     init(rollId: UUID, photos: [Photo]) {
         self.rollId = rollId
         self.fallbackPhotos = photos
+        // Provisional, from the caller's photos, so the cover card can say the reel is trimmed
+        // from its first frame. The reveal only opens once the roll has fully paged, so these are
+        // normally the whole roll; if not, `assignPlayback` corrects it when the fresh deck lands.
+        let playable = BurstGrouping.playback(photos.filter { !$0.isDeadFrame }).played
+        highlights = RevealHighlights.Summary(shown: min(playable.count, RevealHighlights.cap),
+                                              total: photos.count, playable: playable.count)
     }
 
     /// Stored from `loadDeck`'s own parameter: `finish()` needs it to report completion, and it
@@ -88,7 +94,8 @@ final class RollRevealViewModel {
     /// One sharpest frame per burst run in `deck`, plus every non-burst frame, same order `deck`
     /// is already sorted in (`BurstGrouping.playback`, shared with the grid's own grouping). This
     /// is the reveal's actual playlist: the sharpest frame of each burst plays, the rest are
-    /// skipped, never removed from `deck` itself.
+    /// skipped, never removed from `deck` itself. A big roll is then trimmed to a highlights reel
+    /// (`RevealHighlights`, see `highlights`).
     ///
     /// FROZEN once `loadDeck` assigns it: nothing after that point may change this array's
     /// length or order, for the whole reveal session. The pager's `ForEach` is anchored to it and
@@ -115,6 +122,9 @@ final class RollRevealViewModel {
     /// frame in `playedDeck` that represents the burst). Absent for a photo that isn't itself a
     /// burst cover, the "and N more like it" credit line reads this directly.
     var burstExtraCount: [UUID: Int] = [:]
+    /// Set when the reveal plays a highlights reel instead of every frame (`RevealHighlights`):
+    /// how many it plays and how many shots the roll holds. `nil` for a roll that plays in full.
+    var highlights: RevealHighlights.Summary?
     var index = 0
     var urls: [String: URL] = [:]
     /// Which frames have already played their develop beat, keyed by PHOTO ID and never by
@@ -215,9 +225,7 @@ final class RollRevealViewModel {
         #if DEBUG
         if let demoURLs {
             deck = fallbackPhotos.sorted { $0.takenAt < $1.takenAt }
-            let playback = BurstGrouping.playback(deck.filter { !$0.isDeadFrame })
-            playedDeck = playback.played
-            burstExtraCount = playback.extraCount
+            assignPlayback()
             urls = demoURLs
             deckReady = true
             beginIfReady()
@@ -233,11 +241,7 @@ final class RollRevealViewModel {
         }
         guard AccountEpoch.isCurrent(epoch) else { return }
         deck = fresh.sorted { $0.takenAt < $1.takenAt }
-        // A dead frame (the phone's own capture-time verdict, `Photo.isDeadFrame`) stays in the
-        // roll and in the grid, where it is labelled, but the reveal does not stop on it.
-        let playback = BurstGrouping.playback(deck.filter { !$0.isDeadFrame })
-        playedDeck = playback.played
-        burstExtraCount = playback.extraCount
+        assignPlayback()
 
         guard !playedDeck.isEmpty else {
             isEmpty = true
@@ -302,6 +306,19 @@ final class RollRevealViewModel {
         guard AccountEpoch.isCurrent(epoch) else { return }
         deckReady = true
         beginIfReady()
+    }
+
+    /// Builds the frozen playlist from `deck`: dead frames out, one frame per burst, then trimmed
+    /// to a highlights reel if the roll is big (`RevealHighlights`).
+    ///
+    /// A dead frame (the phone's own capture-time verdict, `Photo.isDeadFrame`) stays in the
+    /// roll and in the grid, where it is labelled, but the reveal does not stop on it.
+    private func assignPlayback() {
+        let playback = BurstGrouping.playback(deck.filter { !$0.isDeadFrame })
+        playedDeck = RevealHighlights.pick(playback.played)
+        burstExtraCount = playback.extraCount
+        highlights = RevealHighlights.Summary(shown: playedDeck.count, total: deck.count,
+                                              playable: playback.played.count)
     }
 
     // MARK: - Opening card
@@ -436,12 +453,20 @@ final class RollRevealViewModel {
     /// reveal was OPENED, for the presence line only. Genuine completion is what
     /// `seedRevealSeen` now keys the local `rollRevealSeen.<id>` flag on everywhere else this
     /// account signs in, so this is the one place that signal is allowed to originate.
-    func finish() {
-        completed = true
-        Activation.log(.revealWatched)
-        Usage.log(.revealWatched)
-        rollService?.completeRevealView(rollId: rollId)
-        withAnimation(.easeInOut(duration: 0.3)) { showSummary = true }
+    ///
+    /// `showingSummary: false` is "See all" on a highlights reel: the reader chose the whole roll
+    /// over the rest of the reel, which counts as watched, and the view closes straight onto the
+    /// roll's grid instead of stopping at the closing card.
+    func finish(showingSummary: Bool = true) {
+        if !completed {
+            completed = true
+            Activation.log(.revealWatched)
+            Usage.log(.revealWatched)
+            rollService?.completeRevealView(rollId: rollId)
+        }
+        if showingSummary {
+            withAnimation(.easeInOut(duration: 0.3)) { showSummary = true }
+        }
     }
 
     // MARK: - Reactions

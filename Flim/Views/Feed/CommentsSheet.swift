@@ -353,7 +353,8 @@ struct CommentsSheet: View {
             // Opaque, one step up from the sheet: what reads as the bar sitting on the keyboard.
             // Material here would be glass on glass on iOS 26, where the sheet is already glass.
             // Docked, it sits straight on the desk like the rest of the column.
-            .background(docked ? Color.clear : FlimTheme.sheetTile)
+            // Down behind the keyboard, so its rounded corners show the bar, not the sheet.
+            .background((docked ? Color.clear : FlimTheme.sheetTile).ignoresSafeArea(edges: .bottom))
             .onChange(of: composition.text) { _, new in
                 if new.isEmpty { composition.sendFailed = false }
             }
