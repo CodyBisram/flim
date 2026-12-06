@@ -1173,14 +1173,24 @@ enum V2RollTime {
         }
     }
 
+    /// "tonight", "today" or "tomorrow" for an opening on this day or the next, or nil. Days split
+    /// at the app's 4am boundary (`FeedUnit.dayKey`), so 1:30 after an evening is still tonight.
+    /// "tonight" only from the evening on (or in the small hours): 9 in the morning is "today".
+    private static func dayWord(_ date: Date, now: Date, calendar: Calendar) -> String? {
+        let day = FeedUnit.dayKey(for: date, calendar: calendar)
+        let today = FeedUnit.dayKey(for: now, calendar: calendar)
+        if day == today {
+            let hour = calendar.component(.hour, from: date)
+            return hour >= 17 || hour < 4 ? "tonight" : "today"
+        }
+        if let tomorrow = calendar.date(byAdding: .day, value: 1, to: today), day == tomorrow { return "tomorrow" }
+        return nil
+    }
+
     /// "tonight, 6 PM", "tomorrow, 6 PM", "Tuesday, 6 PM", "7 Oct, 6 PM" (prototype).
     static func label(_ date: Date, now: Date = .now, calendar: Calendar = .current) -> String {
         let time = date.formatted(.dateTime.hour().minute())
-        // "tonight" only from the evening on: a roll opening at 9 in the morning opens "today".
-        if calendar.isDate(date, inSameDayAs: now) { return "\(calendar.component(.hour, from: date) >= 17 ? "tonight" : "today"), \(time)" }
-        if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now), calendar.isDate(date, inSameDayAs: tomorrow) {
-            return "tomorrow, \(time)"
-        }
+        if let day = dayWord(date, now: now, calendar: calendar) { return "\(day), \(time)" }
         if date.timeIntervalSince(now) < 6 * 86_400 { return "\(date.formatted(.dateTime.weekday(.wide))), \(time)" }
         return "\(date.formatted(.dateTime.day().month(.abbreviated))), \(time)"
     }
@@ -1197,8 +1207,7 @@ enum V2RollTime {
     static func clock(_ date: Date, now: Date = .now, calendar: Calendar = .current) -> String {
         let time = Self.lidTime.string(from: date)
         let day: String
-        if calendar.isDate(date, inSameDayAs: now) { day = calendar.component(.hour, from: date) >= 17 ? "TONIGHT" : "TODAY" }
-        else if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now), calendar.isDate(date, inSameDayAs: tomorrow) { day = "TOMORROW" }
+        if let word = dayWord(date, now: now, calendar: calendar) { day = word.uppercased() }
         else { day = date.formatted(.dateTime.day().month(.abbreviated)).uppercased() }
         return "\(day) \(time)"
     }

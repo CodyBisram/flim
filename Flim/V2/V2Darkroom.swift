@@ -356,7 +356,9 @@ struct V2DarkroomPlace: View {
         let epoch = AccountEpoch.current
         async let unsortedRead = photos.fetchUnsorted(userId: uid)
         async let keptRead = try? photos.fetchDarkroomPage(userId: uid, limit: 12, before: nil)
-        async let countRead = photos.personalPhotoCount(userId: uid)
+        // Ready frames only, like the kept list below: a shot face down in an unrevealed roll
+        // would otherwise count toward "Kept · N" (and flip the empty state) while hidden from it.
+        async let countRead = photos.personalPhotoCount(userId: uid, readyOnly: true)
         let (u, k, c) = await (unsortedRead, keptRead, countRead)
         guard AccountEpoch.isCurrent(epoch) else { return }
         // A dropped read keeps what is on screen (the services' nil-on-failure contract).

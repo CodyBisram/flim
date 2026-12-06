@@ -761,7 +761,9 @@ struct V2RollMore: View {
         let (m, p, mutes) = await (memberRead, photoRead, mutedRead)
         guard AccountEpoch.isCurrent(epoch) else { return }
         if let m { members = m.sorted { a, b in a.id == me ? true : b.id == me ? false : (a.username ?? "") < (b.username ?? "") } }
-        if let p { prints = p.filter(\.isDeveloped) }
+        // `isReady` (develops_at has passed), not the cron-maintained `isDeveloped`, which lags a
+        // reveal and left More showing "nothing yet" and no Save All right after one.
+        if let p { prints = p.filter(\.isReady) }
         muted = mutes.contains(roll.id)
     }
 }

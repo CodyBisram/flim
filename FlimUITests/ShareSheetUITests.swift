@@ -15,7 +15,9 @@ final class ShareSheetUITests: XCTestCase {
         sleep(1)
         share.tap()
 
-        let title = app.staticTexts["Share"]
+        // The sheet's own action, not a "Share" text: the month page under the player has one,
+        // so a text check passed with no sheet up at all.
+        let title = app.buttons["Share print"]
         let appeared = title.waitForExistence(timeout: 5)
         let snapshotAt = { (label: String) in
             let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = label; shot.lifetime = .keepAlways

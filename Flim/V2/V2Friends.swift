@@ -281,8 +281,11 @@ struct V2FriendsPlace: View {
             findAppeared = false
             showFind = true
             try? await Task.sleep(for: .milliseconds(1200))
-            if findAppeared || Task.isCancelled { return }
+            if findAppeared { return }
+            // Not up yet: withdraw the ask before anything else, a cancellation included (the
+            // person switched tabs), or a cover still starting would open over the other tab.
             showFind = false
+            if Task.isCancelled { return }
         }
     }
 

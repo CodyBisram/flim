@@ -27,11 +27,17 @@ final class Desk17UITests: XCTestCase {
                     XCTAssertTrue(app.staticTexts["Comments"].firstMatch.exists)
                 } else {
                     XCTAssertFalse(app.staticTexts["Comments"].firstMatch.exists)
-                    // Reach the response controls beneath the tall photograph, above the bar.
-                    app.swipeUp()
+                    // Reach the response controls beneath the tall photograph, above the bar, in
+                    // short held drags: one full swipe flings the line up under the header, which
+                    // reads as unreachable for the wrong reason.
                     let comment = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'View all' OR label == 'Add a comment'")).firstMatch
+                    let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+                    for _ in 0..<8 where !(comment.exists && comment.isHittable) {
+                        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -90)),
+                                    withVelocity: 300, thenHoldForDuration: 0.3)
+                    }
                     XCTAssertTrue(comment.waitForExistence(timeout: 5))
-                    XCTAssertTrue(comment.isHittable, "response control obscured by bottom navigation")
+                    XCTAssertTrue(comment.isHittable, "response control never clears the bottom navigation")
                 }
                 let capture = XCTAttachment(screenshot: app.screenshot())
                 capture.name = "duo-feed-\(desk)-\(frame)"
@@ -268,8 +274,11 @@ final class Desk17UITests: XCTestCase {
         sleep(1)
         shot("pushed_page")
 
-        let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
-        edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+        // From the very edge, moving at once: a drag that starts 1% in, or that rests 0.05 s
+        // before moving, is not read as an edge pan (probed 2026-12-06: that shape failed four
+        // runs of four; this one passed four of four).
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.5))
+            .press(forDuration: 0.01, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
         XCTAssertTrue(app.buttons["Find"].waitForExistence(timeout: 5), "the edge swipe did not go back to the Feed")
 
         // And Back itself.

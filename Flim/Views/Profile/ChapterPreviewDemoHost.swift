@@ -134,7 +134,15 @@ enum ChapterPreviewFixtures {
             let path = "chaptersDemo/p\(index).jpg"
             // A real photo already planted under this path (scripts/plant_demo_images.py, for
             // screenshots) wins over the placeholder.
-            if !DiskImageCache.hasRaw(path: path), let image = makeImage(hue: hue, label: "\(index + 1)") { plant(image, path: path) }
+            if !DiskImageCache.hasRaw(path: path) {
+                if let image = makeImage(hue: hue, label: "\(index + 1)") { plant(image, path: path) }
+            } else {
+                // Bytes already on disk (that script, or any earlier run on this simulator) still
+                // need a URL, or the viewer's Share finds none and quietly does nothing.
+                Task {
+                    if let data = await DiskImageCache.loadRaw(path: path) { await rememberFile(data, path: path) }
+                }
+            }
             return path
         }
 
@@ -221,12 +229,18 @@ enum ChapterPreviewFixtures {
         // A real URL too, so the viewer's share path (which needs one before it even looks at
         // the cache) works in the demo: the JPEG on disk, remembered under the same path the
         // app would sign. Added 2026-09-10 to reproduce the export sheet bouncing.
+        if let data = image.jpegData(compressionQuality: 0.9) {
+            Task { await rememberFile(data, path: path) }
+        }
+    }
+
+    /// Writes the bytes to the app's temporary directory and remembers that file under `path`,
+    /// as the URL the app would otherwise sign for it.
+    private static func rememberFile(_ data: Data, path: String) async {
         let file = FileManager.default.temporaryDirectory
             .appendingPathComponent("chaptersDemo-\(path.replacingOccurrences(of: "/", with: "-"))")
-        if let data = image.jpegData(compressionQuality: 0.9) {
-            try? data.write(to: file)
-            Task { await SignedURLStore.shared.store(file, for: path) }
-        }
+        guard (try? data.write(to: file)) != nil else { return }
+        await SignedURLStore.shared.store(file, for: path)
     }
 
     /// Renders one contact sheet from fifteen fresh fixture images and writes it to the app's own

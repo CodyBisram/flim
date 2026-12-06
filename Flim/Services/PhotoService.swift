@@ -2374,12 +2374,21 @@ final class PhotoService {
     /// is empty") that callers act on by hiding the count, so a dropped round trip coalesced
     /// to 0 made the header's shot count vanish on any pull-to-refresh whose count query
     /// didn't complete. Callers keep their last known value when this returns nil.
-    func personalPhotoCount(userId: UUID) async -> Int? {
-        guard let count = try? await supabase.from("photos")
+    ///
+    /// `readyOnly` counts only frames whose `develops_at` has passed (`Photo.isReady`), for a
+    /// caller whose list hides shots still face down in an unrevealed roll, so the number beside
+    /// the list matches what the list can show.
+    func personalPhotoCount(userId: UUID, readyOnly: Bool = false) async -> Int? {
+        var query = supabase.from("photos")
             .select("id", head: true, count: .exact)
             .eq("user_id", value: userId.uuidString)
             .eq("is_sorted", value: true)
-            .execute().count else { return nil }
+        if readyOnly {
+            let formatter = ISO8601DateFormatter()
+            formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            query = query.lte("develops_at", value: formatter.string(from: .now))
+        }
+        guard let count = try? await query.execute().count else { return nil }
         return count
     }
 

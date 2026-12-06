@@ -18,13 +18,21 @@ final class FeedCommentsReturnUITests: XCTestCase {
         let pager = app.otherElements.matching(NSPredicate(format: "label BEGINSWITH 'Photo ' AND label CONTAINS ' of 14 by @mira'")).firstMatch
         XCTAssertTrue(pager.waitForExistence(timeout: 5))
         let original = pager.label
-        pager.swipeRight()
-        let moved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", original), object: pager)
-        XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 5), .completed,
-                       "must really change photos to exercise replacement")
-        pager.swipeLeft()
-        let returned = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", original), object: pager)
-        XCTAssertEqual(XCTWaiter.wait(for: [returned], timeout: 5), .completed)
+        // The open Duo is drawn scaled down here, so the pager is about 140 pt wide and a single
+        // swipe across it does not always page (probed 2026-12-06: the draft itself was fine).
+        // Swipe until the frame really changes, a few tries at most.
+        func swipe(_ gesture: () -> Void, until predicate: NSPredicate) -> XCTWaiter.Result {
+            var result = XCTWaiter.Result.timedOut
+            for _ in 0..<3 where result != .completed {
+                gesture()
+                result = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: predicate, object: pager)], timeout: 3)
+            }
+            return result
+        }
+        XCTAssertEqual(swipe({ pager.swipeRight(velocity: .slow) }, until: NSPredicate(format: "label != %@", original)),
+                       .completed, "must really change photos to exercise replacement")
+        XCTAssertEqual(swipe({ pager.swipeLeft(velocity: .slow) }, until: NSPredicate(format: "label == %@", original)),
+                       .completed, "never got back to the first photo")
         let restored = NSPredicate(format: "value == %@", "Keep this draft on its photograph")
         expectation(for: restored, evaluatedWith: field)
         waitForExpectations(timeout: 5)

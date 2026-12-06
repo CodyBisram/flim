@@ -22,7 +22,8 @@ final class ChromeScreenshotUITests: XCTestCase {
 
     func testFeedHeaderAndTabBarMidScroll() {
         let app = launch(["-chromePreviewDemo", "-tabFeed"])
-        XCTAssertTrue(app.buttons["Find friends"].waitForExistence(timeout: 15), "the Feed header never appeared")
+        // 1.7's Feed header: "Find" (1.6's glass "Find friends" circle is gone).
+        XCTAssertTrue(app.buttons["Find"].waitForExistence(timeout: 15), "the Feed header never appeared")
         sleep(2)
         keep("feed-header")
         // Two swipes up, then the screenshot while the list is still gliding.
@@ -33,7 +34,8 @@ final class ChromeScreenshotUITests: XCTestCase {
 
     func testRollsHeader() {
         let app = launch(["-chromePreviewDemo", "-seedRoll"])
-        XCTAssertTrue(app.buttons["Start a roll or join with a code"].waitForExistence(timeout: 15),
+        // 1.7's Rolls header: separate "Start a roll" and join controls, not 1.6's combined menu.
+        XCTAssertTrue(app.buttons["Start a roll"].waitForExistence(timeout: 15),
                       "the Rolls header never appeared")
         sleep(2)
         keep("rolls-header")
@@ -62,7 +64,14 @@ final class ChromeScreenshotUITests: XCTestCase {
     func testSpotlightWeeksSheet() {
         let app = launch(["-spotlightPreviewDemo"])
         let strip = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Spotlight, the week of")).firstMatch
-        XCTAssertTrue(strip.waitForExistence(timeout: 15), "the Spotlight strip never appeared")
+        // The strip sits in the feed at its publish time (this morning), under the fixture's
+        // own "today" posts, which are dated relative to now: late in the day it is a few
+        // screens down, so scroll to it rather than expect it on the first screen.
+        XCTAssertTrue(app.buttons["Find"].waitForExistence(timeout: 15), "the feed never appeared")
+        for _ in 0..<8 where !(strip.exists && strip.isHittable) {
+            app.swipeUp(velocity: .slow)
+        }
+        XCTAssertTrue(strip.waitForExistence(timeout: 5), "the Spotlight strip never appeared")
         strip.tap()
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 10), "the weeks sheet never opened")
         sleep(2)

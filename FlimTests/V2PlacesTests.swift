@@ -132,6 +132,18 @@ struct V2PlacesTests {
         #expect(V2RollTime.label(Self.at(18, day: 28), now: Self.at(15), calendar: Self.calendar).hasPrefix("tomorrow, "))
     }
 
+    @Test("an opening between midnight and 4am is still tonight, by the app's 4am day boundary")
+    func smallHoursAreTonight() {
+        // Evening, roll opens at 1:30 the next calendar day: still tonight, not tomorrow.
+        #expect(V2RollTime.label(Self.at(1, 30, day: 28), now: Self.at(22), calendar: Self.calendar).hasPrefix("tonight, "))
+        #expect(V2RollTime.clock(Self.at(1, 30, day: 28), now: Self.at(22), calendar: Self.calendar).hasPrefix("TONIGHT "))
+        // Past midnight, opening at 3: the same night.
+        #expect(V2RollTime.label(Self.at(3, day: 28), now: Self.at(1, day: 28), calendar: Self.calendar).hasPrefix("tonight, "))
+        // In the afternoon, 1:30 after midnight is tonight; 1:30 the night after is tomorrow's.
+        #expect(V2RollTime.label(Self.at(1, 30, day: 29), now: Self.at(15, day: 28), calendar: Self.calendar).hasPrefix("tonight, "))
+        #expect(V2RollTime.label(Self.at(1, 30, day: 30), now: Self.at(15, day: 28), calendar: Self.calendar).hasPrefix("tomorrow, "))
+    }
+
     @Test("every badge has a seal ring line, under twelve characters as the handoff asks")
     func sealRingLines() {
         for kind in ProfileBadgeKind.allCases {
