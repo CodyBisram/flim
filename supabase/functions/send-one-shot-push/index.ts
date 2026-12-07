@@ -137,6 +137,7 @@ const CAMPAIGNS: Record<string, Resolver> = {
   "spotlight-weekly-preview": spotlightWeeklyPreview,
   "spotlight-last-call": spotlightLastCallCohort,
   "thanksgiving": thanksgivingCohort,
+  "mk-christmas-keep-shooting": mkChristmasKeepShootingCohort,
 };
 
 /// The claim ledger's key for a campaign, when it is not the campaign's own name. A recurring
@@ -307,6 +308,28 @@ async function thanksgivingCohort(): Promise<Recipient[]> {
   return ((data ?? []) as { id: string; username: string }[])
     .filter((u) => u.username !== "applereview")
     .map((u) => ({ userId: u.id, title: THANKSGIVING_TITLE, body: THANKSGIVING_BODY, route: { t: "camera" } }));
+}
+
+/// Mickey's Christmas Party, while its roll is still shooting. Same shape as `horrorNightsCohort`,
+/// but the group is the roll itself: every member of the roll, read at run time, so whoever joined
+/// late is in and whoever left is out. Anyone without a device drops out of the dry run. Routes to
+/// the Rolls tab.
+const MK_CHRISTMAS_ROLL_ID = "10f26f04-a55a-46b1-848b-332cf5a8cac4";
+
+async function mkChristmasKeepShootingCohort(): Promise<Recipient[]> {
+  const reachable = new Set(await reachableUsers());
+  const { data, error } = await supabase
+    .from("roll_members").select("user_id").eq("roll_id", MK_CHRISTMAS_ROLL_ID);
+  if (error) throw new Error(`roll_members read failed: ${error.message}`);
+  const members = [...new Set(((data ?? []) as { user_id: string }[]).map((m) => m.user_id))];
+  return members
+    .filter((id) => reachable.has(id))
+    .map((id) => ({
+      userId: id,
+      title: "Mickey's Christmas Party roll is still open.",
+      body: "Develops at 5:24 AM. Keep going.",
+      route: { t: "rolls" },
+    }));
 }
 
 /// Everyone reachable who has never taken a single photograph.
