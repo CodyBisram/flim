@@ -6,12 +6,15 @@ import XCTest
 /// so nobody's Rolls dot ever cleared. Pure, so the picks are pinned without a live reveal.
 final class RevealHighlightsTests: XCTestCase {
 
-    private func photo(userId: UUID, sharpness: Double? = nil, at seconds: Double) -> Photo {
+    private func photo(userId: UUID, quality: Double? = nil, sharpness: Double? = nil,
+                       phash: Int64? = nil, at seconds: Double) -> Photo {
         let id = UUID()
         let takenAt = Date(timeIntervalSince1970: seconds)
         var p = Photo(id: id, userId: userId, rollId: nil, storagePath: "p/\(id).jpg",
                       takenAt: takenAt, developsAt: takenAt, isDeveloped: true)
+        p.quality = quality
         p.sharpness = sharpness
+        p.phash = phash
         return p
     }
 
@@ -46,12 +49,81 @@ final class RevealHighlightsTests: XCTestCase {
         }
     }
 
-    func testEachStretchKeepsItsSharpestFrame() {
+    func testEachStretchKeepsItsBestQualityFrame() {
         let user = UUID()
-        // 60 frames, cap 30: each stretch is two frames, and the second is always sharper.
-        let photos = (0..<60).map { photo(userId: user, sharpness: $0 % 2 == 0 ? 0.1 : 0.9, at: Double($0)) }
+        // 60 frames, cap 30: each stretch is two frames. The first scores higher on quality, the
+        // second is sharper. Quality wins: a crisp sign must not beat a soft group shot.
+        let photos = (0..<60).map { i in
+            photo(userId: user, quality: i % 2 == 0 ? 0.8 : 0.3, sharpness: i % 2 == 0 ? 0.1 : 0.9, at: Double(i))
+        }
         let picked = RevealHighlights.pick(photos)
-        XCTAssertTrue(picked.allSatisfy { $0.sharpness == 0.9 })
+        XCTAssertTrue(picked.allSatisfy { $0.quality == 0.8 })
+    }
+
+    func testSharpnessBreaksAQualityTie() {
+        let user = UUID()
+        let photos = (0..<60).map { i in
+            photo(userId: user, quality: 0.6, sharpness: i % 2 == 0 ? 0.1 : 0.9, at: Double(i))
+        }
+        XCTAssertTrue(RevealHighlights.pick(photos).allSatisfy { $0.sharpness == 0.9 })
+    }
+
+    func testAnUnmeasuredFrameCompetesAsAverage() {
+        let user = UUID()
+        // Stretch k is frames 2k and 2k+1. Even stretches: no quality vs 0.4, the unmeasured
+        // frame (neutral 0.5) wins. Odd stretches: no quality vs 0.6, the measured frame wins.
+        let photos = (0..<60).map { i -> Photo in
+            let stretch = i / 2
+            let measured: Double = stretch % 2 == 0 ? 0.4 : 0.6
+            return photo(userId: user, quality: i % 2 == 0 ? nil : measured, at: Double(i))
+        }
+        let picked = RevealHighlights.pick(photos)
+        for (k, p) in picked.enumerated() {
+            if k % 2 == 0 { XCTAssertNil(p.quality, "stretch \(k)") } else { XCTAssertEqual(p.quality, 0.6, "stretch \(k)") }
+        }
+    }
+
+    func testNeighbouringPicksAreNeverTheSameShot() {
+        let user = UUID()
+        let scene: Int64 = 0              // the same scene, shot twice a stretch apart
+        let sceneAgain: Int64 = 0b111     // 3 bits off: a near-copy, not an identical hash
+        let elsewhere: Int64 = -1         // all 64 bits off: a different photograph
+        // Stretch 0 = frames 0, 1. Stretch 1 = frames 2, 3. Everything after has no hash.
+        var photos = (0..<60).map { photo(userId: user, quality: 0.5, at: Double($0)) }
+        photos[0] = photo(userId: user, quality: 0.9, phash: scene, at: 0)
+        photos[1] = photo(userId: user, quality: 0.1, at: 1)
+        photos[2] = photo(userId: user, quality: 0.8, phash: sceneAgain, at: 2)
+        photos[3] = photo(userId: user, quality: 0.6, phash: elsewhere, at: 3)
+
+        let picked = RevealHighlights.pick(photos)
+        XCTAssertEqual(picked.count, RevealHighlights.cap)
+        XCTAssertEqual(picked[0].id, photos[0].id, "the better of the two copies stays")
+        XCTAssertEqual(picked[1].id, photos[3].id, "its stretch gives its best frame unlike the neighbour")
+    }
+
+    func testAStretchThatIsAllOneSceneKeepsItsPick() {
+        let user = UUID()
+        var photos = (0..<60).map { photo(userId: user, quality: 0.5, at: Double($0)) }
+        // Stretches 0 and 1 are all one scene: nothing to swap in, so both picks stay.
+        for i in 0..<4 { photos[i] = photo(userId: user, quality: 0.9 - Double(i) * 0.1, phash: Int64(i), at: Double(i)) }
+        let picked = RevealHighlights.pick(photos)
+        XCTAssertEqual(picked.count, RevealHighlights.cap)
+        XCTAssertEqual(picked[0].id, photos[0].id)
+        XCTAssertEqual(picked[1].id, photos[2].id)
+    }
+
+    func testAShooterWithNoPickGetsTheirBestQualityFrame() {
+        let busy = UUID(), quiet = UUID()
+        var photos = (0..<250).map { photo(userId: busy, quality: 0.9, at: Double($0)) }
+        // Two quiet frames, both below every busy frame: one sharp but dull, one soft but good.
+        let dull = photo(userId: quiet, quality: 0.2, sharpness: 0.9, at: 100.5)
+        let good = photo(userId: quiet, quality: 0.7, sharpness: 0.1, at: 200.5)
+        photos.insert(dull, at: 101)
+        photos.insert(good, at: 202)
+
+        let picked = RevealHighlights.pick(photos)
+        XCTAssertTrue(picked.contains { $0.id == good.id })
+        XCTAssertFalse(picked.contains { $0.id == dull.id })
     }
 
     func testEveryShooterMakesTheReel() {

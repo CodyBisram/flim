@@ -23,11 +23,12 @@ struct Photo: Codable, Identifiable {
     var burstGroup: UUID?
     /// A [0, 1] sharpness score from the SAME capture-time pass, used to pick a burst's cover
     /// frame (`BurstGrouping.sharpest`). `nil` alongside `burstGroup == nil` for a photo that
-    /// predates this column, or whose on-device analysis failed; a lone (non-burst) photo may
-    /// still carry a score even though nothing currently reads it.
+    /// predates this column, or whose on-device analysis failed. A lone photo's score is the
+    /// tiebreak behind `quality` in a big roll's highlights reel (`RevealHighlights`).
     var sharpness: Double?
     /// Capture-time 0...1 aesthetics score (Vision aesthetics plus a face bonus), the same
-    /// formula `ChapterCuration` used to recompute per view. `nil` before 2026-09-08.
+    /// formula `ChapterCuration` used to recompute per view, and what a big roll's highlights
+    /// reel picks by (`RevealHighlights`). `nil` before 2026-09-08.
     var quality: Double?
     /// Capture-time 64-bit difference hash of the graded frame, carried as the signed integer
     /// Postgres stores; compare with `CaptureAnalysis.hamming`. `nil` before 2026-09-08.
