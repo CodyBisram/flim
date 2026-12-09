@@ -155,7 +155,7 @@ struct RollRevealView: View {
         .onChange(of: reduceMotion) { _, newValue in
             viewModel.reduceMotion = newValue
         }
-        // The one-shot flag burns HERE and nowhere else: reaching the end, by paging past the
+        // The one-shot flag burns HERE and nowhere else: reaching the end, by arriving on the
         // last frame or tapping Done. An abandoned reveal (swipe-down, close, backgrounding)
         // leaves it unset, so the Ready band stays up and the roll replays from the cover.
         .onChange(of: viewModel.completed) { _, done in
@@ -166,8 +166,10 @@ struct RollRevealView: View {
         // summary once its 0.3s entrance has played and a second has passed, and never if the
         // reveal closed, a comment thread or a profile opened, Save all is running, or anything
         // else was presented over it in the meantime (see `ReviewPrompt.askWhenSettled`).
-        .task(id: viewModel.completed) {
-            guard viewModel.completed, viewModel.reachedLastFrame else { return }
+        // Keyed on the closing card, not on `completed`: reaching the last frame completes the
+        // reveal, and the prompt must not land over a photograph the reader is still looking at.
+        .task(id: viewModel.showSummary) {
+            guard viewModel.completed, viewModel.showSummary, viewModel.reachedLastFrame else { return }
             await ReviewPrompt.askWhenSettled(
                 .rollReveal, user: auth.currentUser, requestReview: requestReview,
                 extraDelay: .milliseconds(300)
@@ -281,8 +283,8 @@ struct RollRevealView: View {
                     .accessibilityLabel("Frame \(min(viewModel.index + 1, count)) of \(count)")
             }
             if onLast {
-                // Done is a COMPLETION, the only thing besides paging off the end that burns the
-                // one-shot flag; the X below leaves the reveal replayable.
+                // Done opens the closing card. Arriving on this frame already burned the one-shot
+                // flag; the X below before this frame leaves the reveal replayable.
                 Button { Haptics.tap(); viewModel.finish() } label: {
                     Text("Done")
                         .flimFont(15, weight: .semibold, relativeTo: .body)

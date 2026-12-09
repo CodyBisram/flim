@@ -208,4 +208,39 @@ struct RevealDeadFrameTests {
             #expect(vm.playedDeck[newIndex].id == viewingId)
         }
     }
+
+    // MARK: - Reaching the end
+
+    @Test("arriving on the last frame finishes the reveal, without jumping to the closing card")
+    func lastFrameCompletes() {
+        // Build 510, 2026-12-07: two members swiped all 30 of a highlights reel, closed it, and
+        // kept the Rolls dot, because only Done counted and the pager cannot page past the end.
+        let vm = viewModel(count: 5, at: 0)
+        vm.reduceMotion = true
+        vm.moved(to: 3)
+        #expect(!vm.completed, "one frame short of the end is not finished")
+        vm.moved(to: 4)
+        #expect(vm.completed)
+        #expect(!vm.showSummary, "the reader stays on the photograph; Done opens the closing card")
+    }
+
+    @Test("a dead last frame makes the frame before it the end")
+    func deadLastFrameMovesTheEnd() {
+        let vm = viewModel(count: 5, at: 0)
+        vm.reduceMotion = true
+        vm.skipDeadFrame(vm.playedDeck[4].id)
+        vm.moved(to: 3)
+        #expect(vm.completed)
+    }
+
+    @Test("going back after the end leaves it finished, and Done still opens the closing card")
+    func backAfterTheEndStaysFinished() {
+        let vm = viewModel(count: 5, at: 0)
+        vm.reduceMotion = true
+        vm.moved(to: 4)
+        vm.moved(to: 2)
+        #expect(vm.completed)
+        vm.finish()
+        #expect(vm.showSummary)
+    }
 }

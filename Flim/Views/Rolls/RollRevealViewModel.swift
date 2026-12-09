@@ -133,7 +133,7 @@ final class RollRevealViewModel {
     /// visit.
     var developedFrameIds: Set<UUID> = []
     var showSummary = false
-    /// Set when the reader genuinely reached the end: paging past the last frame, or tapping
+    /// Set when the reader genuinely reached the end: arriving on the last frame, or tapping
     /// Done. THIS, not opening the reveal, is what writes `rollRevealSeen.<id>`, so a reveal
     /// abandoned at frame 2 of 47 stays unwatched and replays from the cover.
     var completed = false
@@ -367,13 +367,19 @@ final class RollRevealViewModel {
         let photo = playedDeck[index]
         prefetchAhead(from: index)
         guard !developedFrameIds.contains(photo.id) else { return }
-        guard !reduceMotion else {
+        if reduceMotion {
             developedFrameIds.insert(photo.id)
-            return
+        } else {
+            withAnimation(.easeOut(duration: RevealPacing.developDuration)) {
+                _ = developedFrameIds.insert(photo.id)
+            }
         }
-        withAnimation(.easeOut(duration: RevealPacing.developDuration)) {
-            _ = developedFrameIds.insert(photo.id)
-        }
+        // Reaching the last frame IS finishing. The pager cannot page past its own last page, so
+        // "paging past the end" never happened, and Done in the corner was the only way out:
+        // two members swiped all 30 of a highlights reel, closed it, and kept the Rolls dot until
+        // they came back for Done (2026-12-07, build 510). The reader stays on the frame; Done
+        // still opens the closing card.
+        if reachedLastFrame { finish(showingSummary: false) }
     }
 
     /// Whether the frame at `index` has already developed. The view reads this per page, so a
@@ -446,7 +452,7 @@ final class RollRevealViewModel {
     }
 
     /// The end of the reveal, and the ONLY thing that counts as having watched it: reached by
-    /// paging past the last frame or by tapping Done. See `completed`.
+    /// arriving on the last frame (`develop(at:)`) or by tapping Done. See `completed`.
     ///
     /// The only call site for `Activation.revealWatched` / `Usage.revealWatched` and for
     /// `RollService.completeRevealView`: `loadDeck`'s own `recordRevealView` records that the
