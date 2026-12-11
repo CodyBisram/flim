@@ -1379,3 +1379,18 @@ Date	App Name	App Apple Identifier	Event	Page Type	Source Type	Engagement Type	D
 2026-12-08	FLIM: Disposable Camera	6786079629	Impression	No page	App Store search		iPhone	iOS 27.2	US	1	1
 2026-12-08	FLIM: Disposable Camera	6786079629	Impression	No page	App Store search		iPad	iOS 26.5	TH	1	1
 2026-12-08	FLIM: Disposable Camera	6786079629	Impression	No page	App Store browse		iPhone	iOS 26.6	US	3	1
+2026-12-09	FLIM: Disposable Camera	6786079629	Impression	No page	App Store search		iPhone	iOS 26.7	IN	2	1
+2026-12-09	FLIM: Disposable Camera	6786079629	Tap	Product page	App Store browse	Get	iPhone	iOS 27.0	CA	1	1
+2026-12-09	FLIM: Disposable Camera	6786079629	Impression	No page	App Store search		iPhone	iOS 27.2	IN	3	3
+2026-12-09	FLIM: Disposable Camera	6786079629	Tap	Product page	App Store browse	Open	iPhone	iOS 27.0	CA	1	1
+2026-12-09	FLIM: Disposable Camera	6786079629	Page view	Product page	App referrer		Desktop	macOS 27.0	TR	1	1
+2026-12-09	FLIM: Disposable Camera	6786079629	Impression	No page	App Store search		iPhone	iOS 26.6	US	1	1
+2026-12-09	FLIM: Disposable Camera	6786079629	Page view	Product page	App referrer		iPhone	iOS 27.0	CA	1	1
+2026-12-09	FLIM: Disposable Camera	6786079629	Impression	No page	App Store search		iPad	iOS 27.2	US	1	1
+2026-12-09	FLIM: Disposable Camera	6786079629	Impression	No page	App Store search		iPhone	iOS 15.2	KE	1	1
+2026-12-09	FLIM: Disposable Camera	6786079629	Impression	No page	App Store search		iPhone	iOS 27.2	GB	2	1
+2026-12-09	FLIM: Disposable Camera	6786079629	Impression	No page	App Store search		iPhone	iOS 27.2	US	1	1
+2026-12-09	FLIM: Disposable Camera	6786079629	Impression	No page	App Store search		iPhone	iOS 26.6	GB	1	1
+2026-12-09	FLIM: Disposable Camera	6786079629	Impression	No page	App Store search		iPhone	iOS 26.2	IN	1	1
+2026-12-09	FLIM: Disposable Camera	6786079629	Impression	No page	App Store search		iPad	iOS 17.7	US	1	1
+2026-12-09	FLIM: Disposable Camera	6786079629	Impression	No page	App Store browse		iPhone	iOS 27.0	CA	1	1
