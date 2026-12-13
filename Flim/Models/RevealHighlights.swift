@@ -102,10 +102,20 @@ enum RevealHighlights {
             // A pick whose shooter keeps at least one other, nearest to the frame coming in, so the
             // reel's spread across the day barely moves. No such pick: more shooters than the cap.
             let donors = chosen.indices.filter { picksPerShooter[played[chosen[$0]].userId, default: 0] > 1 }
-            guard let slot = donors.min(by: { a, b in
+            guard !donors.isEmpty else { break }
+            func distance(_ a: Int, _ b: Int) -> Bool {
                 let da = abs(chosen[a] - best), db = abs(chosen[b] - best)
                 return da != db ? da < db : chosen[a] < chosen[b]
-            }) else { break }
+            }
+            // Prefer a slot whose incoming frame will not land next to its own near-duplicate;
+            // step 3 already cleared every existing neighbour of that, but the incoming frame
+            // was never checked against them. No safe slot: fall back to the nearest donor, since
+            // a missing shooter is worse than one adjacent near-duplicate.
+            let safeDonors = donors.filter { idx in
+                let neighbours = [idx - 1, idx + 1].filter { chosen.indices.contains($0) }.map { chosen[$0] }
+                return !neighbours.contains { alike(best, $0) }
+            }
+            guard let slot = (safeDonors.isEmpty ? donors : safeDonors).min(by: distance) else { break }
             chosen[slot] = best
         }
 

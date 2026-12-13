@@ -141,6 +141,35 @@ final class RevealHighlightsTests: XCTestCase {
         XCTAssertEqual(positions, positions.sorted())
     }
 
+    func testStepFourNeverInsertsANeighbouringDuplicate() {
+        let a = UUID(), b = UUID()
+        let sceneX: Int64 = 0
+        let sceneXNear: Int64 = 0b111          // 3 bits off scene X: a near-copy
+        let sceneW: Int64 = 0x5555555555555555 // far from every other scene below
+        let sceneY: Int64 = 0x3333333333333333
+        let sceneZ: Int64 = 0x0F0F0F0F0F0F0F0F
+        // Stretch 1 (frames 2, 3): A's frame of scene W beats B's lone frame, a near-copy of
+        // stretch 0's scene X, on quality. B has no pick after step 2. The nearest donor slot by
+        // raw index distance is stretch 1 itself, whose other neighbour is stretch 0's scene X.
+        let photos = [
+            photo(userId: a, quality: 0.9, phash: sceneX, at: 0),
+            photo(userId: a, quality: 0.1, at: 1),
+            photo(userId: a, quality: 0.9, phash: sceneW, at: 2),
+            photo(userId: b, quality: 0.1, phash: sceneXNear, at: 3),
+            photo(userId: a, quality: 0.9, phash: sceneY, at: 4),
+            photo(userId: a, quality: 0.1, at: 5),
+            photo(userId: a, quality: 0.9, phash: sceneZ, at: 6),
+            photo(userId: a, quality: 0.1, at: 7),
+        ]
+        let picked = RevealHighlights.pick(photos, cap: 4)
+        XCTAssertTrue(picked.contains { $0.userId == b }, "the lone shooter still makes the reel")
+        for i in 1..<picked.count {
+            guard let ha = picked[i - 1].phash, let hb = picked[i].phash else { continue }
+            let bits = CaptureAnalysis.hamming(CaptureAnalysis.hash(fromStored: ha), CaptureAnalysis.hash(fromStored: hb))
+            XCTAssertGreaterThan(bits, RevealHighlights.nearCopyBits, "picks \(i - 1) and \(i) are the same shot")
+        }
+    }
+
     func testMoreShootersThanTheCapStillPlaysTheCap() {
         let photos = (0..<40).flatMap { i in [photo(userId: UUID(), at: Double(i * 2)), photo(userId: UUID(), at: Double(i * 2 + 1))] }
         let picked = RevealHighlights.pick(photos)
