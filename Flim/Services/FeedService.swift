@@ -1385,7 +1385,10 @@ final class FeedService {
     /// longer gives up because a page is still in flight.
     private var feedGeneration = 0
 
-    func loadFeed(currentUserId: UUID) async {
+    /// - Parameter showingPageAfter: awaited after the first page's reads are back and before it
+    ///   replaces `feed`, so a caller can hold the page for something it reads (FeedView: the
+    ///   account's seen-marks) while that something and this load's own reads are out together.
+    func loadFeed(currentUserId: UUID, showingPageAfter: (() async -> Void)? = nil) async {
         isLoadingFeed = true
         feedGeneration += 1
         // This refresh's own identity, held from the first await to the last write. An older
@@ -1404,6 +1407,10 @@ final class FeedService {
             }
         }
         let epoch = AccountEpoch.current
+        // Both at once: neither read needs the other, and one after the other was a whole extra
+        // round trip before the first page could even be asked for. A return before `blocked` is
+        // awaited cancels it, and a cancelled read writes nothing (`loadBlocked`).
+        async let blocked: Void = loadBlocked(userId: currentUserId, epoch: epoch)
         let following = await fetchFollowingIds(userId: currentUserId)
         guard AccountEpoch.isCurrent(epoch), generation == feedGeneration else { return }
         // Without the follow graph there is no honest first page: the old empty set paged with
@@ -1414,7 +1421,7 @@ final class FeedService {
             if !Task.isCancelled { feedError = UserFacingError.genericMessage }
             return
         }
-        await loadBlocked(userId: currentUserId, epoch: epoch)
+        await blocked
         guard AccountEpoch.isCurrent(epoch), generation == feedGeneration else { return }
         // Reset pagination bookkeeping for a fresh first page, but deliberately leave `feed`
         // (and its reaction/comment/tag caches) alone until the new page actually lands, see
@@ -1425,7 +1432,7 @@ final class FeedService {
         // the reported "Couldn't load / CancellationError" was that reset, not a real failure.
         feedCursor = nil
         hasMoreFeed = true
-        await loadMoreFeed(currentUserId: currentUserId, replacingFeed: true)
+        await loadMoreFeed(currentUserId: currentUserId, replacingFeed: true, showingPageAfter: showingPageAfter)
     }
 
     /// Loads the next page and batch-fetches its reactions + comments (2–3 queries for the whole
@@ -1435,7 +1442,11 @@ final class FeedService {
     ///   replaced atomically once the new page is ready, rather than cleared up front and
     ///   appended into afterwards, so nothing on screen goes empty while the network round trip
     ///   is still in flight, see `loadFeed`'s comment.
-    func loadMoreFeed(currentUserId: UUID, replacingFeed: Bool = false) async {
+    /// - Parameter showingPageAfter: see `loadFeed`. Awaited after the page's last read, before
+    ///   the guard that covers every write, so a hold that outlives an account switch or a
+    ///   newer refresh still drops this page.
+    func loadMoreFeed(currentUserId: UUID, replacingFeed: Bool = false,
+                      showingPageAfter: (() async -> Void)? = nil) async {
         // A refresh (replacingFeed) proceeds even while an older page is in flight; that older
         // page is dropped by the generation check when it lands. Pagination still waits.
         guard hasMoreFeed, replacingFeed || !isLoadingMoreFeed else { return }
@@ -1463,6 +1474,8 @@ final class FeedService {
         // (or, at the boundary, entirely a duplicate of what's already shown) doesn't leave nothing
         // to trigger the next load, which would stall pagination.
         var items: [FeedItem] = []
+        var pageRead: (reactions: [UUID: [PostReaction]]?, comments: [UUID: [CommentInfo]]?,
+                       tags: TagRead?, tagReadStart: Int)?
         while hasMoreFeed, items.isEmpty {
             let posts: [Post]
             do {
@@ -1528,11 +1541,27 @@ final class FeedService {
             if posts.count < feedPageSize { hasMoreFeed = false }
 
             let visible = posts.filter { !blockedIds.contains($0.userId) }
-            let profiles = await fetchProfiles(ids: Array(Set(visible.map(\.userId))))
+            guard !visible.isEmpty else { continue }
+            // Every read the page needs, at once. The reactions, comments and tags used to wait
+            // for the authors' profiles, a whole round trip, only to learn which posts survived
+            // (a post whose author has no profile row is dropped). They read every visible post
+            // instead; only the surviving posts' answers are applied below, so the extra rows
+            // are never written anywhere.
+            let visibleIds = visible.map(\.id)
+            let tagReadStart = tagWriteClock
+            async let profiles = fetchProfiles(ids: Array(Set(visible.map(\.userId))))
+            async let reactions = batchReactions(postIds: visibleIds)
+            async let comments = batchComments(postIds: visibleIds, currentUserId: currentUserId)
+            async let tags = batchTags(postIds: visibleIds)
+            let authors = await profiles
             let candidates = visible.compactMap { post in
-                profiles[post.userId].map { FeedItem(post: post, author: $0) }
+                authors[post.userId].map { FeedItem(post: post, author: $0) }
             }
             items = FeedService.dedupedItems(candidates, excluding: existingIds)
+            // A page with nothing to show leaves its reads to be cancelled with this iteration.
+            if !items.isEmpty {
+                pageRead = (await reactions, await comments, await tags, tagReadStart)
+            }
         }
         guard !items.isEmpty else {
             // A fresh load that genuinely has nothing to show (e.g. everyone followed was
@@ -1546,15 +1575,14 @@ final class FeedService {
             return
         }
 
-        // Batch reactions + comments + tags for this page's posts in one pass.
+        // `items` is non-empty only on the iteration that also set `pageRead`.
+        guard let pageRead else { return }
         let postIds = items.map(\.post.id)
-        let tagReadStart = tagWriteClock
-        async let reactions = batchReactions(postIds: postIds)
-        async let comments = batchComments(postIds: postIds, currentUserId: currentUserId)
-        async let tags = batchTags(postIds: postIds)
-        let fetchedReactions = await reactions
-        let fetchedComments = await comments
-        let tagRead = await tags
+        let fetchedReactions = pageRead.reactions
+        let fetchedComments = pageRead.comments
+        let tagRead = pageRead.tags
+        let tagReadStart = pageRead.tagReadStart
+        await showingPageAfter?()
 
         // One guard covering every write below, placed after the LAST await rather than before
         // the first merge, so nothing lands from a session that has since been replaced. The

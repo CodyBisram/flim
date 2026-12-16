@@ -341,34 +341,32 @@ struct FeedView: View {
             // appearance note on `CameraViewModel.start()`. Riding `.task` keeps it from
             // firing on re-renders or scene-phase changes.
             Usage.log(.feedViewed)
-            // A cohort-code arrival's first feed is one person's photos (the code's maker, whom
-            // they follow by default) and nobody they know. Find friends opens by itself, once,
-            // so the first visit is about finding their people rather than reading a stranger
-            // (v2 batch 4; the September cohort numbers are why: ten of thirteen code arrivals
-            // followed nobody else and never shot).
-            if NewAccountIntro.shouldOfferDiscover(userId: auth.currentUser?.id, createdAt: auth.currentUser?.createdAt),
-               let uid = auth.currentUser?.id {
-                NewAccountIntro.markDiscoverOffered(userId: uid)
-                try? await Task.sleep(for: .milliseconds(600))   // let the feed paint first
-                showDiscover = true
-            }
-            // The empty state and the invite reminder read this. It fails soft to `.unknown`,
-            // which still offers the empty state's invite and keeps the reminder quiet. Cheap
-            // enough to ride the existing appear rather than earn a task of its own.
-            await refreshInviteQuota()
-            if let path = auth.currentUser?.avatarPath { myAvatar = await SignedPath.sign(path) { await feed.signedURL(for: $0) } }
-            // The account's seen-marks must be here before the first snapshot; see
-            // `FeedSeenStore.awaitPull`.
-            if !ledgerSnapshotted { await seenStore.awaitPull() }
+            // Beside the load, never ahead of it: it used to sleep 600ms first, which held a new
+            // account's first feed back by the very pause meant to let it paint.
+            async let discover: Void = offerDiscoverIfNew()
             seenSpotlight = SpotlightSeenMark.seen(userId: auth.currentUser?.id)
             if feed.feed.isEmpty {
+                // Nothing else is waited on first. `reload()` reads the invite quota and the
+                // avatar itself, and holds the page for the account's seen-marks while its own
+                // reads are out. This task used to fetch the quota, sign the avatar and wait for
+                // the marks one after another BEFORE the feed's first request even left: on a
+                // slow connection (a FaceTime call, 2026-12-09) that was seconds of placeholder.
                 await reload()
             } else {
+                // The empty state and the invite reminder read this. It fails soft to `.unknown`,
+                // which still offers the empty state's invite and keeps the reminder quiet.
+                async let quota: Void = refreshInviteQuota()
+                async let avatar: Void = refreshMyAvatar()
+                // The account's seen-marks must be here before the first snapshot; see
+                // `FeedSeenStore.awaitPull`.
+                if !ledgerSnapshotted { await seenStore.awaitPull() }
                 didLoad = true
                 loadedEpoch = AccountEpoch.current
                 if !ledgerSnapshotted { snapshotLedger() }
                 await checkNewPosts()
+                _ = await (quota, avatar)
             }
+            await discover
         }
         // Batched, and re-fires whenever the loaded set grows; `fetchSuggestedEmoji` skips
         // anything already cached, so this only ever asks about what just appeared.
@@ -839,6 +837,23 @@ struct FeedView: View {
 
     // MARK: - Invites never sent
 
+    /// A cohort-code arrival's first feed is one person's photos (the code's maker, whom they
+    /// follow by default) and nobody they know. Find friends opens by itself, once, so the first
+    /// visit is about finding their people rather than reading a stranger (v2 batch 4; the
+    /// September cohort numbers are why: ten of thirteen code arrivals followed nobody else and
+    /// never shot).
+    private func offerDiscoverIfNew() async {
+        guard NewAccountIntro.shouldOfferDiscover(userId: auth.currentUser?.id, createdAt: auth.currentUser?.createdAt),
+              let uid = auth.currentUser?.id else { return }
+        NewAccountIntro.markDiscoverOffered(userId: uid)
+        try? await Task.sleep(for: .milliseconds(600))   // let the feed paint first
+        showDiscover = true
+    }
+
+    private func refreshMyAvatar() async {
+        if let resolved = await resolveAvatarURL() { myAvatar = resolved }
+    }
+
     /// Reads the quota for the account signed in now and keeps it only if that is still who it
     /// is for. Also after the reminder's invite sheet closes, so a line still up this launch
     /// counts the invite just sent, and goes once none are left.
@@ -1248,15 +1263,15 @@ struct FeedView: View {
                 storeInviteQuota(quota, for: uid)
             }
         }
-        // The account's copy of the seen-marks goes up first, so the tab dot's server check
-        // on the next foreground agrees with what this phone has already read.
-        await seenStore.flushPending()
+        // The account's copy of the seen-marks goes up, so the tab dot's server check on the
+        // next foreground agrees with what this phone has already read. Beside the load, not
+        // ahead of it: nothing the load reads depends on it, and on a slow connection a push
+        // waited out first was a whole round trip of placeholder. Awaited at the end.
+        async let marksPushed: Void = seenStore.flushPending()
         // No card marks itself until this load's caught-up line is placed. The page can render
         // while the Spotlight reads below are still in flight, and a card on screen marking its
         // new shots in that gap would put the line above a card still reading "N new". Every
-        // path below reaches the decrement just before this reload's own snapshot. Closed after
-        // the flush, not before it: the flush does not change the page, and a gate held shut
-        // through it only widened the window in which a card scrolled past went unmarked.
+        // path below reaches the decrement just before this reload's own snapshot.
         reloadsInFlight += 1
         // Beside the feed, not after it: the strip must be in hand before the first snapshot
         // below places it, or it would pop in above a feed that was already drawn.
@@ -1264,7 +1279,15 @@ struct FeedView: View {
         // Same reason for the account's own entry: it decides whether "Spotlight is new." shows
         // (1.6.0), and fetched after the feed it popped the line in over drawn cards.
         async let ownSpotlightEntry: Void = feed.refreshOwnSpotlightEntry()
-        await feed.loadFeed(currentUserId: uid)
+        // The account's seen-marks (from its other phones) must be here before the page shows
+        // and before the snapshot below: a card reads them live, and one drawn without them
+        // says "N new" about shots already read elsewhere. Held at the page, not before the
+        // load, so the pull and the feed's own reads are out at the same time. Bounded by the
+        // pull's own request; a failed pull returns at once (`FeedSeenStore.awaitPull`).
+        await feed.loadFeed(currentUserId: uid, showingPageAfter: { await seenStore.awaitPull() })
+        // Again for a load that stopped short of its page (a failed follows read, nothing to
+        // show): the snapshot still needs the marks. At once when the page already waited.
+        await seenStore.awaitPull()
         await spotlightStrip
         await ownSpotlightEntry
         if AccountEpoch.isCurrent(epoch) {
@@ -1325,6 +1348,7 @@ struct FeedView: View {
         _ = await spotlightOwnTask
         prefetchedThrough = 0
         await prefetchUnitHeroes()
+        await marksPushed
     }
 
     /// `nil` when there's no avatar path to resolve at all (skip the assignment in `reload()`
