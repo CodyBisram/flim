@@ -170,6 +170,35 @@ final class RevealHighlightsTests: XCTestCase {
         }
     }
 
+    func testStepFourJudgesTheReelInTheOrderItPlays() {
+        let a = UUID(), b = UUID(), c = UUID()
+        let sceneW: Int64 = 0x5555555555555555
+        let sceneY: Int64 = 0x3333333333333333
+        let sceneZ: Int64 = 0x0F0F0F0F0F0F0F0F
+        let sceneX: Int64 = 0
+        let sceneXNear: Int64 = 0b111
+        // cap 4, stretches of three. Picks after steps 2-3: A1 (W), C3 (Y, C's only frame), A8 (X),
+        // A9 (Z). B's lone frame B4 is a near-copy of A8 and loses stretch 1 to C3. The nearest
+        // donor is A1, whose own neighbour (C3) is unlike B4; but B4 PLAYS between C3 and A8,
+        // so swapping A1 out puts B4 right before its copy. Swapping out A8 itself does not.
+        let photos = [
+            photo(userId: a, quality: 0.1, at: 0),
+            photo(userId: a, quality: 0.9, phash: sceneW, at: 1),
+            photo(userId: a, quality: 0.1, at: 2),
+            photo(userId: c, quality: 0.9, phash: sceneY, at: 3),
+            photo(userId: b, quality: 0.5, phash: sceneXNear, at: 4),
+            photo(userId: a, quality: 0.1, at: 5),
+            photo(userId: a, quality: 0.1, at: 6),
+            photo(userId: a, quality: 0.1, at: 7),
+            photo(userId: a, quality: 0.9, phash: sceneX, at: 8),
+            photo(userId: a, quality: 0.9, phash: sceneZ, at: 9),
+            photo(userId: a, quality: 0.1, at: 10),
+            photo(userId: a, quality: 0.1, at: 11),
+        ]
+        let picked = RevealHighlights.pick(photos, cap: 4)
+        XCTAssertEqual(picked.map(\.id), [photos[1], photos[3], photos[4], photos[9]].map(\.id))
+    }
+
     func testMoreShootersThanTheCapStillPlaysTheCap() {
         let photos = (0..<40).flatMap { i in [photo(userId: UUID(), at: Double(i * 2)), photo(userId: UUID(), at: Double(i * 2 + 1))] }
         let picked = RevealHighlights.pick(photos)

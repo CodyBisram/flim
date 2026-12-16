@@ -56,7 +56,8 @@ enum RevealHighlights {
     ///    landing on both sides of a stretch boundary.
     /// 4. Anyone who shot into the roll but has no pick gets their best frame in, replacing the
     ///    pick nearest to it in the roll from someone who has more than one, so a member never
-    ///    watches a reel of their own night with none of their shots in it.
+    ///    watches a reel of their own night with none of their shots in it. A swap that would put
+    ///    the same shot twice in a row goes to the next-nearest such pick instead, when there is one.
     static func pick(_ played: [Photo], cap: Int = cap) -> [Photo] {
         let n = played.count
         guard cap > 0, n > cap else { return played }
@@ -107,13 +108,22 @@ enum RevealHighlights {
                 let da = abs(chosen[a] - best), db = abs(chosen[b] - best)
                 return da != db ? da < db : chosen[a] < chosen[b]
             }
-            // Prefer a slot whose incoming frame will not land next to its own near-duplicate;
-            // step 3 already cleared every existing neighbour of that, but the incoming frame
-            // was never checked against them. No safe slot: fall back to the nearest donor, since
-            // a missing shooter is worse than one adjacent near-duplicate.
-            let safeDonors = donors.filter { idx in
-                let neighbours = [idx - 1, idx + 1].filter { chosen.indices.contains($0) }.map { chosen[$0] }
-                return !neighbours.contains { alike(best, $0) }
+            // Prefer a slot whose swap adds no same-shot pair to the reel. Judged on the reel as it
+            // will PLAY, re-sorted: the incoming frame lands wherever its time puts it, not in the
+            // slot it replaces, so the slot's own neighbours are the wrong ones to check whenever
+            // another shooter's pick sits between the two (and after an earlier swap `chosen` is
+            // not in roll order at all). Taking a pick out can also close a gap between two copies.
+            // No safe slot: fall back to the nearest donor, since a missing shooter is worse than
+            // one adjacent near-duplicate.
+            func copyPairs(_ picks: [Int]) -> Int {
+                let inOrder = picks.sorted()
+                return zip(inOrder, inOrder.dropFirst()).filter { alike($0, $1) }.count
+            }
+            let pairsNow = copyPairs(chosen)
+            let safeDonors = donors.filter { slot in
+                var swapped = chosen
+                swapped[slot] = best
+                return copyPairs(swapped) <= pairsNow
             }
             guard let slot = (safeDonors.isEmpty ? donors : safeDonors).min(by: distance) else { break }
             chosen[slot] = best
