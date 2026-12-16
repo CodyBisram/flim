@@ -9476,7 +9476,7 @@ $$;
 --   SELECT cron.alter_job((SELECT jobid FROM cron.job WHERE jobname = 'flim-social-push'),
 --       command := $job$ SELECT net.http_post(url := '...', headers := jsonb_build_object(
 --       'Content-Type', 'application/json', 'Authorization', 'Bearer <real key>',
---       'x-cron-secret', '<real secret>')); $job$,
+--       'x-cron-secret', '<real secret>'), timeout_milliseconds := 60000); $job$,
 --       active := true);
 -- To change one of these four jobs later, write a dated migration that calls cron.alter_job
 -- with only the field that changes (schedule := ...), the way 2026-08-24 moved the cadences;
@@ -9498,7 +9498,8 @@ BEGIN
                   'Content-Type', 'application/json',
                   'Authorization', 'Bearer <SERVICE_ROLE_KEY>',
                   'x-cron-secret', '<CRON_SECRET>'
-                )
+                ),
+                timeout_milliseconds := 60000
               );
             $job$);
             PERFORM cron.alter_job((SELECT jobid FROM cron.job WHERE jobname = 'flim-social-push'), active := false);
@@ -9512,7 +9513,8 @@ BEGIN
                   'Content-Type', 'application/json',
                   'Authorization', 'Bearer <SERVICE_ROLE_KEY>',
                   'x-cron-secret', '<CRON_SECRET>'
-                )
+                ),
+                timeout_milliseconds := 60000
               );
             $job$);
             PERFORM cron.alter_job((SELECT jobid FROM cron.job WHERE jobname = 'flim-develop-push'), active := false);
@@ -9526,7 +9528,8 @@ BEGIN
                   'Content-Type', 'application/json',
                   'Authorization', 'Bearer <SERVICE_ROLE_KEY>',
                   'x-cron-secret', '<CRON_SECRET>'
-                )
+                ),
+                timeout_milliseconds := 60000
               );
             $job$);
             PERFORM cron.alter_job((SELECT jobid FROM cron.job WHERE jobname = 'flim-daily-digest'), active := false);
@@ -9544,7 +9547,8 @@ BEGIN
                 body := jsonb_build_object(
                   'dryRun', false,
                   'confirm', '<SWEEP_CONFIRM_TOKEN>'
-                )
+                ),
+                timeout_milliseconds := 60000
               );
             $job$);
             PERFORM cron.alter_job((SELECT jobid FROM cron.job WHERE jobname = 'flim-storage-sweep'), active := false);
