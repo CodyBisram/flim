@@ -4,42 +4,51 @@
 <meta charset="utf-8">
 <title>The founding hundred is full</title>
 <!--
-  FLIM's Founding 100 is full: a contact sheet shot to the last frame, stamped with the founding
-  seal. ?frame=post (1080x1350) or ?frame=story (1080x1920). Rendered by render.mjs.
+  "The hundredth": FLIM's Founding 100 is full. ?frame=post (1080x1350) or ?frame=story (1080x1920).
 
-  The seal is the app's SealArt (Flim/Views/DeskComponents.swift on main, itself the port of the
-  reel's seals/flim-seal.jsx), redrawn here in SVG with the same numbers: a 100 unit box, outer
-  ring r46 at 1.6, inner ring r31 at 0.9, a 7% fill, "FOUNDING 100" in IBM Plex Mono 7 on the top
-  half of an r36 arc, the name in Libre Caslon Text 12.5, the year in mono 6.
+  Built in the app's own Desk language (Flim/Views/Desk.swift, Flim/V2 on main): every photograph is
+  a cream print (#FBF6F0) lying loose on the paper desk (#F3E7DC), its window 3:4 and never
+  cropped, its border 16/340 of the width and its foot 93/340, the date burned into the window's
+  corner in the segment stamp, the caption in Caslon italic in the foot, the two-layer desk shadow.
+  No type goes over a photograph. The Founding 100 seal (SealArt, DeskComponents.swift: outer r46
+  at 1.6 with a 7% fill, inner r31 at 0.9, FOUNDING 100 on the r36 arc, the holder's number in
+  Caslon, the year in mono) is pressed across the print's foot onto the desk, where it reads.
 -->
 <style>
 @font-face { font-family: 'Caslon'; src: url(fonts/LibreCaslonText-Variable.ttf); font-weight: 400 700; }
+@font-face { font-family: 'Caslon'; src: url(fonts/LibreCaslonText-Italic-Variable.ttf); font-style: italic; font-weight: 400 700; }
 @font-face { font-family: 'Plex Mono'; src: url(fonts/IBMPlexMono-Medium.ttf); font-weight: 500; }
-:root { --paper: #f3e7dc; --mount: #fbf6ef; --ink: #2a2420; --dim: #5e534a; --rule: #e2d3c4; --seal: #A88C38; }
+:root { --desk: #F3E7DC; --print: #FBF6F0; --back: #F7EFE4; --ink: #2A2420; --ink2: #5E534A; --ink3: #6F6256; --rule: #E2D3C4; --gold: #A88C38; }
 * { box-sizing: border-box; }
-html, body { margin: 0; background: var(--paper); }
-.frame { position: relative; overflow: hidden; background: var(--paper); }
+html, body { margin: 0; background: var(--desk); }
+.frame { position: relative; overflow: hidden; background: var(--desk); }
 .frame > * { position: absolute; }
-/* paper: a fine fibre texture and a little unevenness in the light */
-.paper { inset: 0; background:
-  radial-gradient(120% 80% at 30% 20%, rgba(255,255,255,.35), transparent 60%),
-  radial-gradient(140% 100% at 80% 100%, rgba(120,84,52,.08), transparent 60%); }
-.paper::after { content: ''; position: absolute; inset: 0; opacity: .55; mix-blend-mode: multiply;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .55 0 0 0 0 .45 0 0 0 0 .36 0 0 0 .22 0'/></filter><rect width='300' height='300' filter='url(%23n)'/></svg>"); }
-/* the mount the sheet is printed on, lying on the table */
-.mount { background: var(--mount); border: 1px solid var(--rule);
-  box-shadow: 0 1px 1px rgba(60,40,24,.06), 0 10px 24px rgba(60,40,24,.09), 0 28px 60px rgba(60,40,24,.08); }
-.mount::after { content: ''; position: absolute; inset: 0; opacity: .4; mix-blend-mode: multiply;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .6 0 0 0 0 .52 0 0 0 0 .44 0 0 0 .16 0'/></filter><rect width='240' height='240' filter='url(%23n)'/></svg>"); }
-/* the contact sheet: ten strips of ten frames on film base, edge numbers in the rebate */
-.sheet { background: #1b1511; }
-.strip { position: absolute; left: 0; right: 0; background: #1d1713; }
-.num { position: absolute; font: 500 7px/1 'Plex Mono'; letter-spacing: .04em; color: #c9a074; opacity: .85; white-space: nowrap; transform: translateX(-50%); }
-canvas.fr { position: absolute; display: block; }
-.seal { pointer-events: none; }
-.head { font-family: 'Caslon'; font-weight: 400; color: var(--ink); letter-spacing: -.005em; white-space: nowrap; }
-.mono { font: 500 19px 'Plex Mono'; letter-spacing: .24em; color: var(--dim); text-transform: uppercase; white-space: nowrap; }
-.rule { height: 1px; background: var(--rule); }
+/* the desk: the app's tiled grain at a few percent, and a little unevenness in the light */
+.desk { inset: 0; background:
+  radial-gradient(110% 70% at 40% 30%, rgba(255,250,244,.55), transparent 65%),
+  radial-gradient(120% 90% at 90% 100%, rgba(140,100,64,.07), transparent 60%); }
+.desk::after { content: ''; position: absolute; inset: 0; opacity: .7; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .42 0 0 0 0 .34 0 0 0 .14 0'/></filter><rect width='300' height='300' filter='url(%23n)'/></svg>"); }
+
+/* a print: cream card, 3:4 window, deep foot, the desk's two-layer shadow */
+.print { background: var(--print);
+  box-shadow: 0 2px 4px rgba(42,36,32,.14), 0 18px 20px -4px rgba(42,36,32,.16), 0 30px 60px rgba(42,36,32,.08); }
+.print::after { content: ''; position: absolute; inset: 0; opacity: .5; mix-blend-mode: multiply; pointer-events: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='1.2' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .6 0 0 0 0 .52 0 0 0 0 .44 0 0 0 .1 0'/></filter><rect width='220' height='220' filter='url(%23n)'/></svg>"); }
+.window { position: absolute; overflow: hidden; background: #1a130f; }
+.window img { width: 100%; height: 100%; object-fit: cover; display: block;
+  filter: sepia(.16) saturate(1.08) contrast(1.05) brightness(1.02) hue-rotate(-4deg); }
+.window::before { content: ''; position: absolute; inset: 0; z-index: 1; mix-blend-mode: soft-light; opacity: .75;
+  background: radial-gradient(120% 90% at 25% 15%, rgba(255,176,96,.5), rgba(255,140,70,.14) 45%, rgba(40,20,70,.18)); }
+.window::after { content: ''; position: absolute; inset: 0; z-index: 2; mix-blend-mode: multiply;
+  background: radial-gradient(130% 100% at 50% 45%, transparent 55%, rgba(30,14,4,.45)); }
+.stamp { position: absolute; z-index: 3; }
+.caption { position: absolute; font: italic 400 1em 'Caslon'; color: var(--ink); white-space: nowrap; }
+
+.seal { position: absolute; }
+.label { font: 500 15px 'Plex Mono'; letter-spacing: .24em; color: var(--ink3); text-transform: uppercase; white-space: nowrap; }
+.head { font: 400 1em 'Caslon'; color: var(--ink); letter-spacing: -.008em; white-space: nowrap; }
+.mono { font: 500 18px 'Plex Mono'; letter-spacing: .24em; color: var(--ink2); text-transform: uppercase; white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -48,156 +57,108 @@ canvas.fr { position: absolute; display: block; }
 'use strict';
 const FRAME = new URLSearchParams(location.search).get('frame') || 'post';
 
-// ---------- layout ----------
-// Post: the sheet fills the top two thirds; every word sits inside the central 1080x1080 square
-// (y 135 to 1215) so the profile grid's crop never cuts it.
-// Story: the sheet centred, the words under it, clear of the story's top and bottom chrome.
-const L = FRAME === 'post'
-  ? { w: 1080, h: 1350, frameW: 47, mountTop: 176, mountPad: 26, headSize: 50, headTop: 1040, monoTop: 1126, seal: { d: 310, dx: 70, dy: 64 } }
-  : { w: 1080, h: 1920, frameW: 64, mountTop: 330, mountPad: 32, headSize: 58, headTop: 1484, monoTop: 1584, seal: { d: 410, dx: 90, dy: 84 } };
-
-// one strip: a rebate band with the edge numbers, the row of frames, a thin bottom edge
-const fw = L.frameW, fh = Math.round(fw * 4 / 3);
-const LINE = 2.5;                         // the thin dark line between frames
-const SIDE = 6;                           // the strip's rebate at each end
-const BAND = Math.round(fw * 0.2);        // the rebate above the frames, where the numbers sit
-const FOOT = 3;                           // the rebate under them
-const GAP = 3;                            // the paper showing between strips
-const stripH = BAND + fh + FOOT;
-const sheetW = Math.round(SIDE * 2 + fw * 10 + LINE * 9);
-const sheetH = stripH * 10 + GAP * 9;
-const mountW = sheetW + L.mountPad * 2, mountH = sheetH + L.mountPad * 2;
-const mountX = Math.round((L.w - mountW) / 2), mountY = L.mountTop;
-
-// ---------- the exposures ----------
-// 100 abstract warm frames from one seed: colour fields, light leaks, flash falloff, grain,
-// from bright day to night. No subjects at all.
-function rng(seed) { return () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296); }
-const MOODS = [
-  { name: 'blown',  bg: [['#fdf4e6', '#f1d6b4'], ['#fbefe0', '#eccaa6']], dark: 0 },
-  { name: 'day',    bg: [['#f6e2c4', '#e9c39a'], ['#f3d9c6', '#d9a98a'], ['#efe0c8', '#cdb592']], dark: .05 },
-  { name: 'golden', bg: [['#f2b46a', '#b8562e'], ['#f7c98a', '#c96a3a'], ['#e9a35e', '#8a3c22']], dark: .15 },
-  { name: 'dusk',   bg: [['#d98a74', '#5a2c3c'], ['#c9765e', '#3b2234'], ['#e2a07e', '#6e3446']], dark: .3 },
-  { name: 'flash',  bg: [['#3a2218', '#0e0806'], ['#2c1a14', '#080504']], dark: .55, flash: true },
-  { name: 'night',  bg: [['#1c120e', '#050303'], ['#24150f', '#070404'], ['#1a1012', '#040304']], dark: .75 },
-];
-function drawExposure(cv, i) {
-  const r = rng(9001 + i * 7919);
-  const ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
-  // a spread of moods across the sheet, shuffled by the seed
-  // blown 2, day 4, golden 4, dusk 3, flash 3, night 4 in twenty
-  const m = MOODS[[0,0,1,1,1,1,2,2,2,2,3,3,3,4,4,4,5,5,5,5][Math.floor(r() * 20)]];
-  const pair = m.bg[Math.floor(r() * m.bg.length)];
-  const ang = r() * Math.PI * 2;
-  const g = ctx.createLinearGradient(W / 2 - Math.cos(ang) * W, H / 2 - Math.sin(ang) * H, W / 2 + Math.cos(ang) * W, H / 2 + Math.sin(ang) * H);
-  g.addColorStop(0, pair[0]); g.addColorStop(1, pair[1]);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  // soft colour fields
-  const fields = 1 + Math.floor(r() * 3);
-  for (let k = 0; k < fields; k++) {
-    const x = r() * W, y = r() * H, rad = (0.35 + r() * 0.6) * Math.max(W, H);
-    const hues = m.name === 'night' ? ['#ff9a4a', '#ffcf7a', '#e0604a'] : ['#ffd9a0', '#ff9e6a', '#f4c2a0', '#ffb070', '#e8806a'];
-    const c = hues[Math.floor(r() * hues.length)];
-    const rg = ctx.createRadialGradient(x, y, 0, x, y, rad);
-    const a = m.name === 'night' ? .35 + r() * .4 : .25 + r() * .35;
-    rg.addColorStop(0, hexA(c, a)); rg.addColorStop(1, hexA(c, 0));
-    ctx.globalCompositeOperation = m.dark > .5 ? 'screen' : 'soft-light';
-    ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+// The date stamp: BrandedExport's segment cell, as V2 burns it into a print, in the bright amber.
+const SEG_GLYPHS = {
+  '0': 'a b c d e f', '1': 'b c', '2': 'a b g1 g2 e d', '3': 'a b c d g1 g2', '4': 'f g1 g2 b c',
+  '5': 'a f g1 g2 c d', '6': 'a f g1 g2 e c d', '7': 'a b c', '8': 'a b c d e f g1 g2', '9': 'a b c d f g1 g2',
+  'F': 'a f e g1 g2', 'L': 'f e d', 'I': 'i l', 'M': 'f e h j b c', '/': 'j m', "'": 'i', ' ': '',
+};
+const SEG_ALL = ['a', 'b', 'c', 'd', 'e', 'f', 'g1', 'g2', 'h', 'i', 'j', 'k', 'l', 'm'];
+const SEG_REST = ['a', 'b', 'c', 'd', 'e', 'f', 'g1', 'g2'];
+const CELL_ASPECT = 0.58, CELL_GAP = 0.085;
+const cellWidthEm = ch => ch === "'" ? 0.22 : ch === ' ' ? 0.26 : ch === 'I' ? 0.34 : CELL_ASPECT;
+function segRect(seg, w, h, barInset, stems) {
+  const bw = (1 - barInset * 2) * w, sw = 0.15 * CELL_ASPECT * h;
+  switch (seg) {
+    case 'a': return [barInset * w, 0, bw, .09 * h, 0];
+    case 'd': return [barInset * w, h - .09 * h, bw, .09 * h, 0];
+    case 'f': return [0, stems ? 0 : .13 * h, .15 * w, stems ? .415 * h : .285 * h, 0];
+    case 'b': return [w - .15 * w, stems ? 0 : .13 * h, .15 * w, stems ? .415 * h : .285 * h, 0];
+    case 'e': return stems ? [0, h - .415 * h, .15 * w, .415 * h, 0] : [0, h - .13 * h - .285 * h, .15 * w, .285 * h, 0];
+    case 'c': return stems ? [w - .15 * w, h - .415 * h, .15 * w, .415 * h, 0] : [w - .15 * w, h - .13 * h - .285 * h, .15 * w, .285 * h, 0];
+    case 'g1': return [.19 * w, .455 * h, .195 * w, .09 * h, 0];
+    case 'g2': return [.615 * w, .455 * h, .195 * w, .09 * h, 0];
+    case 'i': return [(w - sw) / 2, stems ? 0 : .13 * h, sw, stems ? .415 * h : .285 * h, 0];
+    case 'l': return stems ? [(w - sw) / 2, h - .415 * h, sw, .415 * h, 0] : [(w - sw) / 2, h - .13 * h - .285 * h, sw, .285 * h, 0];
+    case 'h': return [.24 * w, .1045 * h, .15 * w, .381 * h, -30];
+    case 'j': return [w - .24 * w - .15 * w, .1045 * h, .15 * w, .381 * h, 30];
+    case 'k': return [w - .24 * w - .15 * w, h - .1045 * h - .381 * h, .15 * w, .381 * h, -30];
+    case 'm': return [.24 * w, h - .1045 * h - .381 * h, .15 * w, .381 * h, 30];
   }
-  // flash falloff: a hot centre dying into dark
-  if (m.flash || r() < .12) {
-    const x = W * (.35 + r() * .3), y = H * (.3 + r() * .35), rad = Math.max(W, H) * (.45 + r() * .3);
-    const rg = ctx.createRadialGradient(x, y, 0, x, y, rad);
-    rg.addColorStop(0, 'rgba(255,240,215,.95)'); rg.addColorStop(.25, 'rgba(250,196,140,.55)'); rg.addColorStop(1, 'rgba(40,18,8,0)');
-    ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
-  }
-  // a light leak from an edge, on about half of them
-  if (r() < .5) {
-    const side = Math.floor(r() * 4), t = r();
-    const x = side === 0 ? 0 : side === 1 ? W : t * W, y = side === 2 ? 0 : side === 3 ? H : t * H;
-    const rad = Math.max(W, H) * (.5 + r() * .6);
-    const rg = ctx.createRadialGradient(x, y, 0, x, y, rad);
-    const hot = ['rgba(255,120,40,', 'rgba(255,70,40,', 'rgba(255,190,80,'][Math.floor(r() * 3)];
-    rg.addColorStop(0, hot + (.75 + r() * .25) + ')'); rg.addColorStop(.5, hot + '.25)'); rg.addColorStop(1, hot + '0)');
-    ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
-  }
-  // night: a few out-of-focus points of warm light
-  if (m.name === 'night' && r() < .7) {
-    const n = 2 + Math.floor(r() * 5);
-    for (let k = 0; k < n; k++) {
-      const x = r() * W, y = r() * H, rad = W * (.05 + r() * .12);
-      const rg = ctx.createRadialGradient(x, y, 0, x, y, rad);
-      rg.addColorStop(0, 'rgba(255,200,120,.8)'); rg.addColorStop(.6, 'rgba(255,150,70,.35)'); rg.addColorStop(1, 'rgba(255,120,50,0)');
-      ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
-    }
-  }
-  // vignette, then the grain
-  ctx.globalCompositeOperation = 'multiply';
-  const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .25, W / 2, H / 2, Math.max(W, H) * .75);
-  vg.addColorStop(0, 'rgba(255,255,255,1)'); vg.addColorStop(1, `rgba(${150 - m.dark * 120},${112 - m.dark * 92},${88 - m.dark * 76},1)`);
-  ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
-  ctx.globalCompositeOperation = 'source-over';
-  const img = ctx.getImageData(0, 0, W, H), d = img.data;
-  const amt = 7 + m.dark * 9;
-  for (let p = 0; p < d.length; p += 4) {
-    const n = (r() + r() + r() - 1.5) * amt;
-    d[p] = clamp8(d[p] + n * 1.05); d[p + 1] = clamp8(d[p + 1] + n); d[p + 2] = clamp8(d[p + 2] + n * .9);
-  }
-  ctx.putImageData(img, 0, 0);
 }
-const clamp8 = v => v < 0 ? 0 : v > 255 ? 255 : v;
-function hexA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
+// `height` is the cell height in px. Returns an <svg> sized to the block, bloom included.
+function segmentSVG(text, height, ink = '#FABD5C') {
+  const h = height;
+  let x = 0, out = '';
+  [...text].forEach((ch, n) => {
+    const w = cellWidthEm(ch) * h;
+    const lit = (SEG_GLYPHS[ch] ?? '').split(' ').filter(Boolean);
+    const rests = /[0-9]/.test(ch), stems = /[A-Z]/.test(ch);
+    const barInset = ch === 'I' ? .30 : .19;
+    for (const sg of SEG_ALL) {
+      const on = lit.includes(sg), resting = rests && SEG_REST.includes(sg);
+      if (!on && !resting) continue;
+      const [rx, ry, rw, rh, rot] = segRect(sg, w, h, barInset, stems);
+      const cx = x + rx + rw / 2, cy = ry + rh / 2;
+      out += `<rect x="${(x + rx).toFixed(2)}" y="${ry.toFixed(2)}" width="${rw.toFixed(2)}" height="${rh.toFixed(2)}" fill="${ink}" opacity="${on ? 1 : .17}"${rot ? ` transform="rotate(${rot} ${cx.toFixed(2)} ${cy.toFixed(2)})"` : ''}/>`;
+    }
+    x += w + (n < text.length - 1 ? CELL_GAP * h : 0);
+  });
+  // CGContext's shadow blur is roughly a CSS drop-shadow blur radius.
+  const glow = `filter:drop-shadow(0 0 ${Math.max(3, h * .05).toFixed(1)}px rgba(250,189,92,.75)) drop-shadow(0 0 ${Math.max(6, h * .1).toFixed(1)}px rgba(250,189,92,.3)) drop-shadow(0 0 ${(h * .14).toFixed(1)}px rgba(0,0,0,.5))`;
+  return `<svg width="${x.toFixed(1)}" height="${h}" viewBox="0 0 ${x.toFixed(2)} ${h}" style="overflow:visible;display:block;${glow}">${out}</svg>`;
+}
 
-// ---------- the seal ----------
-function seal(d) {
-  return `<svg class="seal" width="${d}" height="${d}" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+
+// a print w wide: border 16/340, foot 93/340, window 3:4
+function print({ x, y, w, rot, photo, caption, date, z, back }) {
+  const b = w * 16 / 340, foot = w * 93 / 340, ww = w - 2 * b, wh = ww * 4 / 3, h = b + wh + foot;
+  if (back) return `<div class="print" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;transform:rotate(${rot}deg);z-index:${z};background:var(--back)"></div>`;
+  const cell = ww * 0.045;
+  return `<div class="print" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;transform:rotate(${rot}deg);z-index:${z}">
+    <div class="window" style="left:${b}px;top:${b}px;width:${ww}px;height:${wh}px"><img src="${photo}" alt="">
+      ${date ? `<div class="stamp" style="right:${ww * .04}px;bottom:${wh * .035}px">${segmentSVG(date, cell)}</div>` : ''}</div>
+    ${caption ? `<div class="caption" style="left:${b + 2}px;top:${b + wh + foot * .3}px;font-size:${w * 17 / 340 * 1.15}px">${caption}</div>` : ''}
+  </div>`;
+}
+
+// the seal, SealArt's numbers, at d px
+function seal(d, name, year) {
+  return `<svg width="${d}" height="${d}" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
     <defs><path id="arc" d="M 14 50 A 36 36 0 0 1 86 50"/></defs>
-    <g fill="none" stroke="#fbf6ef" stroke-opacity=".38">
-      <circle cx="50" cy="50" r="46" stroke-width="2.6"/>
-      <circle cx="50" cy="50" r="31" stroke-width="1.9"/>
-    </g>
-    <g fill="none" stroke="#A88C38">
-      <circle cx="50" cy="50" r="46" fill="rgba(168,140,56,.07)" stroke-width="1.6"/>
-      <circle cx="50" cy="50" r="31" stroke-width=".9"/>
-    </g>
-    <g fill="#A88C38" stroke="#fbf6ef" stroke-opacity=".38" stroke-width=".7" paint-order="stroke" stroke-linejoin="round">
+    <circle cx="50" cy="50" r="46" fill="rgba(168,140,56,.07)" stroke="#A88C38" stroke-width="1.6"/>
+    <circle cx="50" cy="50" r="31" fill="none" stroke="#A88C38" stroke-width=".9"/>
+    <g fill="#A88C38">
       <text font-family="Plex Mono" font-weight="500" font-size="7" letter-spacing="1.12"><textPath href="#arc" startOffset="50%" text-anchor="middle">FOUNDING 100</textPath></text>
-      <text x="50" y="49.25" text-anchor="middle" font-family="Caslon" font-size="12.5">100</text>
-      <text x="50.42" y="60.25" text-anchor="middle" font-family="Plex Mono" font-weight="500" font-size="6" letter-spacing=".84">2026</text>
+      <text x="50" y="49.25" text-anchor="middle" font-family="Caslon" font-size="12.5">${name}</text>
+      <text x="50.42" y="60.25" text-anchor="middle" font-family="Plex Mono" font-weight="500" font-size="6" letter-spacing=".84">${year}</text>
     </g>
   </svg>`;
 }
 
-// ---------- build ----------
-const root = document.getElementById('root');
-let strips = '';
-for (let s = 0; s < 10; s++) {
-  const top = s * (stripH + GAP);
-  let nums = '', cans = '';
-  for (let c = 0; c < 10; c++) {
-    const n = s * 10 + c + 1, x = SIDE + c * (fw + LINE);
-    nums += `<span class="num" style="left:${x + fw / 2}px;top:${(BAND - 7) / 2}px">${n}</span>`;
-    cans += `<canvas class="fr" data-i="${n - 1}" style="left:${x}px;top:${BAND}px;width:${fw}px;height:${fh}px"></canvas>`;
-  }
-  strips += `<div class="strip" style="top:${top}px;height:${stripH}px">${nums}${cans}</div>`;
-}
-const sealX = mountX + mountW / 2 - L.seal.d / 2 + L.seal.dx, sealY = mountY + mountH / 2 - L.seal.d / 2 + L.seal.dy;
-root.innerHTML = `<div class="frame" style="width:${L.w}px;height:${L.h}px">
-  <div class="paper"></div>
-  <div class="mount" style="left:${mountX}px;top:${mountY}px;width:${mountW}px;height:${mountH}px"></div>
-  <div class="sheet" style="left:${mountX + L.mountPad}px;top:${mountY + L.mountPad}px;width:${sheetW}px;height:${sheetH}px;background:transparent">${strips}</div>
-  <div style="left:${sealX}px;top:${sealY}px">${seal(L.seal.d)}</div>
-  <div class="head" style="left:${mountX}px;top:${L.headTop}px;font-size:${L.headSize}px">The founding hundred is full.</div>
-  <div class="mono" style="left:${mountX}px;top:${L.monoTop}px">100 of 100 · FLIM</div>
+// ---------- the two frames ----------
+// Post: every word inside the central 1080x1080 (y 135 to 1215) for the profile grid's crop.
+const C = FRAME === 'post'
+  ? { w: 1080, h: 1350, label: 168, printW: 430, printX: 238, printY: 214, sealD: 236, sealX: 584, sealY: 772,
+      headTop: 1062, headSize: 52, monoTop: 1146, left: 148 }
+  : { w: 1080, h: 1920, label: 300, printW: 560, printX: 214, printY: 400, sealD: 300, sealX: 618, sealY: 1158,
+      headTop: 1520, headSize: 60, monoTop: 1612, left: 140 };
+
+const pw = C.printW;
+document.getElementById('root').innerHTML = `<div class="frame" style="width:${C.w}px;height:${C.h}px">
+  <div class="desk"></div>
+  <div class="label" style="left:${C.left}px;top:${C.label}px">FLIM · Founding 100</div>
+  ${print({ x: C.printX + pw * .34, y: C.printY - pw * .05, w: pw * .92, rot: 5.5, z: 1, photo: 'photos/bali-ocean-sunset.jpg' })}
+  ${print({ x: C.printX - pw * .2, y: C.printY + pw * .07, w: pw * .9, rot: -6, z: 2, photo: 'photos/italy-wisteria.jpg' })}
+  ${print({ x: C.printX, y: C.printY, w: pw, rot: -1.6, z: 3, photo: 'photos/bali-bamboo-pool.jpg', caption: 'the hundredth', date: "12 17 '26" })}
+  <div class="seal" style="left:${C.sealX}px;top:${C.sealY}px;z-index:4">${seal(C.sealD, 'No 100', '2026')}</div>
+  <div class="head" style="left:${C.left}px;top:${C.headTop}px;font-size:${C.headSize}px">The founding hundred is full.</div>
+  <div class="mono" style="left:${C.left}px;top:${C.monoTop}px">100 of 100 · FLIM</div>
 </div>`;
 
 (async () => {
   await document.fonts.ready;
-  const dpr = window.devicePixelRatio || 1;
-  document.querySelectorAll('canvas.fr').forEach(cv => {
-    cv.width = Math.round(fw * dpr); cv.height = Math.round(fh * dpr);
-    drawExposure(cv, +cv.dataset.i);
-  });
+  await Promise.all([...document.images].map(i => i.decode().catch(() => {})));
   window.ready = true;
 })();
 </script>

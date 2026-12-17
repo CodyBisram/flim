@@ -1,23 +1,22 @@
-# The founding hundred is full
+# The founding hundred is full ("the hundredth")
 
-A contact sheet shot to the last frame: ten strips of ten 3:4 frames, numbered 1 to 100 in the
-rebate, every one exposed (abstract warm exposures drawn from one seed: colour fields, light
-leaks, flash falloff, grain, from blown-out day to night). The Founding 100 seal is stamped over it,
-upright and a little off centre, in #A88C38 at full strength.
+Built in the app's own Desk language (`Flim/Views/Desk.swift`, `Flim/V2` on main): every photograph
+is a cream print lying loose on the paper desk, and no type goes over a photograph.
 
-- **Post** 1080 x 1350: the sheet fills the top two thirds; the headline and the mono line sit under
-  it, left-aligned to its edge, inside the central 1080 x 1080 so the profile grid's crop keeps them.
-- **Story** 1080 x 1920: the same, centred.
+- The hundredth print lies on top of the ones before it, 3:4 window never cropped, the app's print
+  proportions (border 16/340, foot 93/340), the date burned into its corner in the segment stamp
+  (`12 17 '26`), "the hundredth" in Caslon italic in its foot.
+- The Founding 100 seal is pressed across the print's foot onto the desk, on cream, where it reads:
+  "FOUNDING 100" on the arc, "No 100" in Caslon (the app's "No N"), "2026". It is the app's
+  `SealArt` (`Flim/Views/DeskComponents.swift`) redrawn in SVG with the same numbers.
+- "The founding hundred is full." in Libre Caslon Text and "100 OF 100 · FLIM" in IBM Plex Mono, the
+  app's own fonts. On the post every word sits inside the central 1080 x 1080 for the grid's crop.
 
-The seal is the app's `SealArt` (`Flim/Views/DeskComponents.swift` on main, the port of the reel's
-`seals/flim-seal.jsx`) redrawn in SVG with the same numbers: outer ring r46 at 1.6, inner ring r31
-at 0.9, a 7% fill, "FOUNDING 100" in IBM Plex Mono 7 on an r36 arc, "100" in Libre Caslon Text 12.5,
-"2026" in mono 6. A faint paper-coloured edge under its strokes keeps it readable over the frames.
-The fonts are the app's own (`Flim/Resources/Fonts`).
+Photos: the Bali and Italy rolls (bamboo pool on top, wisteria and an ocean sunset under it).
 
 ```
 node social/promo/founding-full/render.mjs
 ```
 
-writes `out/` (not committed): `post.png`, `story.png`, `post@3x.png`, `story@3x.png`, and
-`post-square-crop.png`, the grid's crop of the post.
+writes `out/` (not committed): `post.png` (1080x1350), `story.png` (1080x1920), the `@3x` versions,
+and `post-square-crop.png`.
