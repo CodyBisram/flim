@@ -9,7 +9,8 @@ is a cream print lying loose on the paper desk, and no type goes over a photogra
 - The Founding 100 seal is pressed across the print's foot onto the desk, on cream, where it reads:
   "FOUNDING 100" on the arc, "No 100" in Caslon (the app's "No N"), "2026". It is the app's
   `SealArt` (`Flim/Views/DeskComponents.swift`) redrawn in SVG with the same numbers.
-- "The founding hundred is full." in Libre Caslon Text and "100 OF 100 · FLIM" in IBM Plex Mono, the
+- "The founding hundred is full." in Libre Caslon Text, "100 OF 100 · FLIM" in IBM Plex Mono, and
+  "Use code JOINUS before Sunday, December 20." in Caslon italic with the code in mono, the
   app's own fonts. On the post every word sits inside the central 1080 x 1080 for the grid's crop.
 
 Photos: the Bali and Italy rolls (bamboo pool on top, wisteria and an ocean sunset under it).

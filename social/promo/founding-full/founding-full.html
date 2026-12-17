@@ -48,6 +48,8 @@ html, body { margin: 0; background: var(--desk); }
 .seal { position: absolute; }
 .label { font: 500 15px 'Plex Mono'; letter-spacing: .24em; color: var(--ink3); text-transform: uppercase; white-space: nowrap; }
 .head { font: 400 1em 'Caslon'; color: var(--ink); letter-spacing: -.008em; white-space: nowrap; }
+.code { font: italic 400 1em 'Caslon'; color: var(--ink2); white-space: nowrap; }
+.code b { font: 500 .86em 'Plex Mono'; letter-spacing: .16em; color: var(--ink); font-weight: 500; padding: 0 .1em; }
 .mono { font: 500 18px 'Plex Mono'; letter-spacing: .24em; color: var(--ink2); text-transform: uppercase; white-space: nowrap; }
 </style>
 </head>
@@ -139,10 +141,10 @@ function seal(d, name, year) {
 // ---------- the two frames ----------
 // Post: every word inside the central 1080x1080 (y 135 to 1215) for the profile grid's crop.
 const C = FRAME === 'post'
-  ? { w: 1080, h: 1350, label: 168, printW: 430, printX: 238, printY: 214, sealD: 236, sealX: 584, sealY: 772,
-      headTop: 1062, headSize: 52, monoTop: 1146, left: 148 }
+  ? { w: 1080, h: 1350, label: 150, printW: 420, printX: 242, printY: 190, sealD: 230, sealX: 582, sealY: 735,
+      headTop: 1012, headSize: 52, monoTop: 1092, codeTop: 1140, codeSize: 27, left: 148 }
   : { w: 1080, h: 1920, label: 300, printW: 560, printX: 214, printY: 400, sealD: 300, sealX: 618, sealY: 1158,
-      headTop: 1520, headSize: 60, monoTop: 1612, left: 140 };
+      headTop: 1500, headSize: 60, monoTop: 1592, codeTop: 1650, codeSize: 32, left: 140 };
 
 const pw = C.printW;
 document.getElementById('root').innerHTML = `<div class="frame" style="width:${C.w}px;height:${C.h}px">
@@ -154,6 +156,7 @@ document.getElementById('root').innerHTML = `<div class="frame" style="width:${C
   <div class="seal" style="left:${C.sealX}px;top:${C.sealY}px;z-index:4">${seal(C.sealD, 'No 100', '2026')}</div>
   <div class="head" style="left:${C.left}px;top:${C.headTop}px;font-size:${C.headSize}px">The founding hundred is full.</div>
   <div class="mono" style="left:${C.left}px;top:${C.monoTop}px">100 of 100 · FLIM</div>
+  <div class="code" style="left:${C.left}px;top:${C.codeTop}px;font-size:${C.codeSize}px">Use code <b>JOINUS</b> before Sunday, December 20.</div>
 </div>`;
 
 (async () => {
