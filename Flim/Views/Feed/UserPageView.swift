@@ -1546,6 +1546,9 @@ struct UserPageView: View {
         }
         if feed.followingIds.isEmpty, let uid = auth.currentUser?.id { await feed.loadFollowing(userId: uid) }
         if feed.followerIds.isEmpty, let uid = auth.currentUser?.id { await feed.loadFollowers(userId: uid) }
+        // The set above can be a launch's cached copy, so check this one person against the
+        // server: their request may have landed since (Add back, not Add friend).
+        if !isSelf, let uid = auth.currentUser?.id { await feed.refreshFollowsMe(userId, me: uid) }
         if let uid = auth.currentUser?.id { await feed.loadBlocked(userId: uid) }
         if let path = profile?.avatarPath { avatarURL = await feed.signedURL(for: path) }
         // Recorded beside the URL because the cover has three possible sources; a cache key that

@@ -269,6 +269,40 @@ final class FeedService {
 
     func followsMe(_ id: UUID) -> Bool { followerIds.contains(id) }
 
+    /// Re-reads the one edge "does `otherId` follow me?" and brings `followerIds` up to date.
+    ///
+    /// The followers set starts each launch from `SocialGraphCache` and a page only reloads it
+    /// when it is empty, which for anyone with friends it never is. A request that arrived after
+    /// the last full read was therefore missing, and that person's page offered Add friend
+    /// instead of Add back (owner, 2026-12-16: a new account's sign-up request to the owner).
+    /// One row, so every page can afford it. A failed read changes nothing.
+    func refreshFollowsMe(_ otherId: UUID, me: UUID) async {
+        struct Row: Decodable { let follower_id: UUID }
+        let epoch = AccountEpoch.current
+        let rows: [Row]
+        do {
+            rows = try await supabase.from("follows").select("follower_id")
+                .eq("follower_id", value: otherId.uuidString)
+                .eq("following_id", value: me.uuidString)
+                .limit(1).execute().value
+        } catch {
+            return
+        }
+        guard AccountEpoch.isCurrent(epoch), graphOwner == nil || graphOwner == me else { return }
+        applyFollowsMeRead(otherId, follows: !rows.isEmpty)
+    }
+
+    /// The local half of `refreshFollowsMe`: writes down only what changed.
+    func applyFollowsMeRead(_ otherId: UUID, follows: Bool) {
+        guard follows != followerIds.contains(otherId) else { return }
+        if follows {
+            followerIds.insert(otherId)
+            persistGraph()
+        } else {
+            noteRequestDeclined(otherId)
+        }
+    }
+
     /// Batched, one query for every photo the user owns rather than `hasPosted` per photo. Same
     /// `AccountEpoch` guard as `loadFollowing`/`loadFollowers`: capture before the await, write
     /// only if nothing has switched accounts underneath it since. A dropped round trip (a

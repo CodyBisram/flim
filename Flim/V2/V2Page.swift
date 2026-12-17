@@ -629,6 +629,7 @@ struct V2PageView: View {
         postsFailed = fetchedPosts == nil && posts.isEmpty
         if let friendRows { following = friendRows.count }
         if let me = auth.currentUser?.id, feed.followerIds.isEmpty { await feed.loadFollowers(userId: me) }
+        if let me = auth.currentUser?.id, userId != me { await feed.refreshFollowsMe(userId, me: me) }
         if let me = auth.currentUser?.id, feed.followingIds.isEmpty { await feed.loadFollowing(userId: me) }
         badges = fetchedBadges
         displayedIds = ids

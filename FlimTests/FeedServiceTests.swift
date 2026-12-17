@@ -261,6 +261,28 @@ final class FeedServiceTests: XCTestCase {
         XCTAssertFalse(service.isFollowing(them))
     }
 
+    /// A launch starts from the cached graph, so a request that landed since is missing until
+    /// the page checks that one edge. Before the check, the page offers Add friend.
+    func testARequestNewerThanTheCachedGraphShowsAsAddBack() {
+        let service = FeedService()
+        let newcomer = UUID()
+        service.followerIds = [UUID()]
+        XCTAssertEqual(FeedService.FollowRelationship.buttonLabel(following: false, followsMe: service.followsMe(newcomer)),
+                       FeedService.FollowRelationship.buttonLabel(following: false, followsMe: false))
+        service.applyFollowsMeRead(newcomer, follows: true)
+        XCTAssertTrue(service.followsMe(newcomer))
+        XCTAssertEqual(FeedService.FollowRelationship.buttonLabel(following: false, followsMe: service.followsMe(newcomer)),
+                       FeedService.FollowRelationship.buttonLabel(following: false, followsMe: true))
+    }
+
+    func testAWithdrawnRequestLeavesTheFollowerSet() {
+        let service = FeedService()
+        let them = UUID()
+        service.followerIds = [them]
+        service.applyFollowsMeRead(them, follows: false)
+        XCTAssertFalse(service.followsMe(them))
+    }
+
     // MARK: - resetForAccountChange clears followerIds too
 
     func testResetForAccountChangeClearsFollowerIds() {
