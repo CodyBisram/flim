@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The founding hundred is full</title>
+<!--
+  FLIM's Founding 100 is full: a contact sheet shot to the last frame, stamped with the founding
+  seal. ?frame=post (1080x1350) or ?frame=story (1080x1920). Rendered by render.mjs.
+
+  The seal is the app's SealArt (Flim/Views/DeskComponents.swift on main, itself the port of the
+  reel's seals/flim-seal.jsx), redrawn here in SVG with the same numbers: a 100 unit box, outer
+  ring r46 at 1.6, inner ring r31 at 0.9, a 7% fill, "FOUNDING 100" in IBM Plex Mono 7 on the top
+  half of an r36 arc, the name in Libre Caslon Text 12.5, the year in mono 6.
+-->
+<style>
+@font-face { font-family: 'Caslon'; src: url(fonts/LibreCaslonText-Variable.ttf); font-weight: 400 700; }
+@font-face { font-family: 'Plex Mono'; src: url(fonts/IBMPlexMono-Medium.ttf); font-weight: 500; }
+:root { --paper: #f3e7dc; --mount: #fbf6ef; --ink: #2a2420; --dim: #5e534a; --rule: #e2d3c4; --seal: #A88C38; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--paper); }
+.frame { position: relative; overflow: hidden; background: var(--paper); }
+.frame > * { position: absolute; }
+/* paper: a fine fibre texture and a little unevenness in the light */
+.paper { inset: 0; background:
+  radial-gradient(120% 80% at 30% 20%, rgba(255,255,255,.35), transparent 60%),
+  radial-gradient(140% 100% at 80% 100%, rgba(120,84,52,.08), transparent 60%); }
+.paper::after { content: ''; position: absolute; inset: 0; opacity: .55; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .55 0 0 0 0 .45 0 0 0 0 .36 0 0 0 .22 0'/></filter><rect width='300' height='300' filter='url(%23n)'/></svg>"); }
+/* the mount the sheet is printed on, lying on the table */
+.mount { background: var(--mount); border: 1px solid var(--rule);
+  box-shadow: 0 1px 1px rgba(60,40,24,.06), 0 10px 24px rgba(60,40,24,.09), 0 28px 60px rgba(60,40,24,.08); }
+.mount::after { content: ''; position: absolute; inset: 0; opacity: .4; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .6 0 0 0 0 .52 0 0 0 0 .44 0 0 0 .16 0'/></filter><rect width='240' height='240' filter='url(%23n)'/></svg>"); }
+/* the contact sheet: ten strips of ten frames on film base, edge numbers in the rebate */
+.sheet { background: #1b1511; }
+.strip { position: absolute; left: 0; right: 0; background: #1d1713; }
+.num { position: absolute; font: 500 7px/1 'Plex Mono'; letter-spacing: .04em; color: #c9a074; opacity: .85; white-space: nowrap; transform: translateX(-50%); }
+canvas.fr { position: absolute; display: block; }
+.seal { pointer-events: none; }
+.head { font-family: 'Caslon'; font-weight: 400; color: var(--ink); letter-spacing: -.005em; white-space: nowrap; }
+.mono { font: 500 19px 'Plex Mono'; letter-spacing: .24em; color: var(--dim); text-transform: uppercase; white-space: nowrap; }
+.rule { height: 1px; background: var(--rule); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+'use strict';
+const FRAME = new URLSearchParams(location.search).get('frame') || 'post';
+
+// ---------- layout ----------
+// Post: the sheet fills the top two thirds; every word sits inside the central 1080x1080 square
+// (y 135 to 1215) so the profile grid's crop never cuts it.
+// Story: the sheet centred, the words under it, clear of the story's top and bottom chrome.
+const L = FRAME === 'post'
+  ? { w: 1080, h: 1350, frameW: 47, mountTop: 176, mountPad: 26, headSize: 50, headTop: 1040, monoTop: 1126, seal: { d: 310, dx: 70, dy: 64 } }
+  : { w: 1080, h: 1920, frameW: 64, mountTop: 330, mountPad: 32, headSize: 58, headTop: 1484, monoTop: 1584, seal: { d: 410, dx: 90, dy: 84 } };
+
+// one strip: a rebate band with the edge numbers, the row of frames, a thin bottom edge
+const fw = L.frameW, fh = Math.round(fw * 4 / 3);
+const LINE = 2.5;                         // the thin dark line between frames
+const SIDE = 6;                           // the strip's rebate at each end
+const BAND = Math.round(fw * 0.2);        // the rebate above the frames, where the numbers sit
+const FOOT = 3;                           // the rebate under them
+const GAP = 3;                            // the paper showing between strips
+const stripH = BAND + fh + FOOT;
+const sheetW = Math.round(SIDE * 2 + fw * 10 + LINE * 9);
+const sheetH = stripH * 10 + GAP * 9;
+const mountW = sheetW + L.mountPad * 2, mountH = sheetH + L.mountPad * 2;
+const mountX = Math.round((L.w - mountW) / 2), mountY = L.mountTop;
+
+// ---------- the exposures ----------
+// 100 abstract warm frames from one seed: colour fields, light leaks, flash falloff, grain,
+// from bright day to night. No subjects at all.
+function rng(seed) { return () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296); }
+const MOODS = [
+  { name: 'blown',  bg: [['#fdf4e6', '#f1d6b4'], ['#fbefe0', '#eccaa6']], dark: 0 },
+  { name: 'day',    bg: [['#f6e2c4', '#e9c39a'], ['#f3d9c6', '#d9a98a'], ['#efe0c8', '#cdb592']], dark: .05 },
+  { name: 'golden', bg: [['#f2b46a', '#b8562e'], ['#f7c98a', '#c96a3a'], ['#e9a35e', '#8a3c22']], dark: .15 },
+  { name: 'dusk',   bg: [['#d98a74', '#5a2c3c'], ['#c9765e', '#3b2234'], ['#e2a07e', '#6e3446']], dark: .3 },
+  { name: 'flash',  bg: [['#3a2218', '#0e0806'], ['#2c1a14', '#080504']], dark: .55, flash: true },
+  { name: 'night',  bg: [['#1c120e', '#050303'], ['#24150f', '#070404'], ['#1a1012', '#040304']], dark: .75 },
+];
+function drawExposure(cv, i) {
+  const r = rng(9001 + i * 7919);
+  const ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+  // a spread of moods across the sheet, shuffled by the seed
+  // blown 2, day 4, golden 4, dusk 3, flash 3, night 4 in twenty
+  const m = MOODS[[0,0,1,1,1,1,2,2,2,2,3,3,3,4,4,4,5,5,5,5][Math.floor(r() * 20)]];
+  const pair = m.bg[Math.floor(r() * m.bg.length)];
+  const ang = r() * Math.PI * 2;
+  const g = ctx.createLinearGradient(W / 2 - Math.cos(ang) * W, H / 2 - Math.sin(ang) * H, W / 2 + Math.cos(ang) * W, H / 2 + Math.sin(ang) * H);
+  g.addColorStop(0, pair[0]); g.addColorStop(1, pair[1]);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // soft colour fields
+  const fields = 1 + Math.floor(r() * 3);
+  for (let k = 0; k < fields; k++) {
+    const x = r() * W, y = r() * H, rad = (0.35 + r() * 0.6) * Math.max(W, H);
+    const hues = m.name === 'night' ? ['#ff9a4a', '#ffcf7a', '#e0604a'] : ['#ffd9a0', '#ff9e6a', '#f4c2a0', '#ffb070', '#e8806a'];
+    const c = hues[Math.floor(r() * hues.length)];
+    const rg = ctx.createRadialGradient(x, y, 0, x, y, rad);
+    const a = m.name === 'night' ? .35 + r() * .4 : .25 + r() * .35;
+    rg.addColorStop(0, hexA(c, a)); rg.addColorStop(1, hexA(c, 0));
+    ctx.globalCompositeOperation = m.dark > .5 ? 'screen' : 'soft-light';
+    ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+  }
+  // flash falloff: a hot centre dying into dark
+  if (m.flash || r() < .12) {
+    const x = W * (.35 + r() * .3), y = H * (.3 + r() * .35), rad = Math.max(W, H) * (.45 + r() * .3);
+    const rg = ctx.createRadialGradient(x, y, 0, x, y, rad);
+    rg.addColorStop(0, 'rgba(255,240,215,.95)'); rg.addColorStop(.25, 'rgba(250,196,140,.55)'); rg.addColorStop(1, 'rgba(40,18,8,0)');
+    ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+  }
+  // a light leak from an edge, on about half of them
+  if (r() < .5) {
+    const side = Math.floor(r() * 4), t = r();
+    const x = side === 0 ? 0 : side === 1 ? W : t * W, y = side === 2 ? 0 : side === 3 ? H : t * H;
+    const rad = Math.max(W, H) * (.5 + r() * .6);
+    const rg = ctx.createRadialGradient(x, y, 0, x, y, rad);
+    const hot = ['rgba(255,120,40,', 'rgba(255,70,40,', 'rgba(255,190,80,'][Math.floor(r() * 3)];
+    rg.addColorStop(0, hot + (.75 + r() * .25) + ')'); rg.addColorStop(.5, hot + '.25)'); rg.addColorStop(1, hot + '0)');
+    ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+  }
+  // night: a few out-of-focus points of warm light
+  if (m.name === 'night' && r() < .7) {
+    const n = 2 + Math.floor(r() * 5);
+    for (let k = 0; k < n; k++) {
+      const x = r() * W, y = r() * H, rad = W * (.05 + r() * .12);
+      const rg = ctx.createRadialGradient(x, y, 0, x, y, rad);
+      rg.addColorStop(0, 'rgba(255,200,120,.8)'); rg.addColorStop(.6, 'rgba(255,150,70,.35)'); rg.addColorStop(1, 'rgba(255,120,50,0)');
+      ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+    }
+  }
+  // vignette, then the grain
+  ctx.globalCompositeOperation = 'multiply';
+  const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .25, W / 2, H / 2, Math.max(W, H) * .75);
+  vg.addColorStop(0, 'rgba(255,255,255,1)'); vg.addColorStop(1, `rgba(${150 - m.dark * 120},${112 - m.dark * 92},${88 - m.dark * 76},1)`);
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'source-over';
+  const img = ctx.getImageData(0, 0, W, H), d = img.data;
+  const amt = 7 + m.dark * 9;
+  for (let p = 0; p < d.length; p += 4) {
+    const n = (r() + r() + r() - 1.5) * amt;
+    d[p] = clamp8(d[p] + n * 1.05); d[p + 1] = clamp8(d[p + 1] + n); d[p + 2] = clamp8(d[p + 2] + n * .9);
+  }
+  ctx.putImageData(img, 0, 0);
+}
+const clamp8 = v => v < 0 ? 0 : v > 255 ? 255 : v;
+function hexA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
+
+// ---------- the seal ----------
+function seal(d) {
+  return `<svg class="seal" width="${d}" height="${d}" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+    <defs><path id="arc" d="M 14 50 A 36 36 0 0 1 86 50"/></defs>
+    <g fill="none" stroke="#fbf6ef" stroke-opacity=".38">
+      <circle cx="50" cy="50" r="46" stroke-width="2.6"/>
+      <circle cx="50" cy="50" r="31" stroke-width="1.9"/>
+    </g>
+    <g fill="none" stroke="#A88C38">
+      <circle cx="50" cy="50" r="46" fill="rgba(168,140,56,.07)" stroke-width="1.6"/>
+      <circle cx="50" cy="50" r="31" stroke-width=".9"/>
+    </g>
+    <g fill="#A88C38" stroke="#fbf6ef" stroke-opacity=".38" stroke-width=".7" paint-order="stroke" stroke-linejoin="round">
+      <text font-family="Plex Mono" font-weight="500" font-size="7" letter-spacing="1.12"><textPath href="#arc" startOffset="50%" text-anchor="middle">FOUNDING 100</textPath></text>
+      <text x="50" y="49.25" text-anchor="middle" font-family="Caslon" font-size="12.5">100</text>
+      <text x="50.42" y="60.25" text-anchor="middle" font-family="Plex Mono" font-weight="500" font-size="6" letter-spacing=".84">2026</text>
+    </g>
+  </svg>`;
+}
+
+// ---------- build ----------
+const root = document.getElementById('root');
+let strips = '';
+for (let s = 0; s < 10; s++) {
+  const top = s * (stripH + GAP);
+  let nums = '', cans = '';
+  for (let c = 0; c < 10; c++) {
+    const n = s * 10 + c + 1, x = SIDE + c * (fw + LINE);
+    nums += `<span class="num" style="left:${x + fw / 2}px;top:${(BAND - 7) / 2}px">${n}</span>`;
+    cans += `<canvas class="fr" data-i="${n - 1}" style="left:${x}px;top:${BAND}px;width:${fw}px;height:${fh}px"></canvas>`;
+  }
+  strips += `<div class="strip" style="top:${top}px;height:${stripH}px">${nums}${cans}</div>`;
+}
+const sealX = mountX + mountW / 2 - L.seal.d / 2 + L.seal.dx, sealY = mountY + mountH / 2 - L.seal.d / 2 + L.seal.dy;
+root.innerHTML = `<div class="frame" style="width:${L.w}px;height:${L.h}px">
+  <div class="paper"></div>
+  <div class="mount" style="left:${mountX}px;top:${mountY}px;width:${mountW}px;height:${mountH}px"></div>
+  <div class="sheet" style="left:${mountX + L.mountPad}px;top:${mountY + L.mountPad}px;width:${sheetW}px;height:${sheetH}px;background:transparent">${strips}</div>
+  <div style="left:${sealX}px;top:${sealY}px">${seal(L.seal.d)}</div>
+  <div class="head" style="left:${mountX}px;top:${L.headTop}px;font-size:${L.headSize}px">The founding hundred is full.</div>
+  <div class="mono" style="left:${mountX}px;top:${L.monoTop}px">100 of 100 · FLIM</div>
+</div>`;
+
+(async () => {
+  await document.fonts.ready;
+  const dpr = window.devicePixelRatio || 1;
+  document.querySelectorAll('canvas.fr').forEach(cv => {
+    cv.width = Math.round(fw * dpr); cv.height = Math.round(fh * dpr);
+    drawExposure(cv, +cv.dataset.i);
+  });
+  window.ready = true;
+})();
+</script>
+</body>
+</html>
