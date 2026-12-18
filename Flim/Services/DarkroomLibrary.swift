@@ -37,6 +37,9 @@ final class DarkroomLibrary {
     private(set) var isSyncing = false
     /// The last sync failed before it learned anything; nil once one succeeds.
     private(set) var syncError: String?
+    /// The last sync's backfill stopped on a failed read before reaching the oldest shot. Without
+    /// this the timeline kept saying it was bringing in older shots after the work had stopped.
+    private(set) var backfillFailed = false
     /// Whose library this is. Nothing is shown for anyone else.
     private(set) var userId: UUID?
     /// The file had been read (or there was none) for `userId`.
@@ -61,6 +64,7 @@ final class DarkroomLibrary {
         photos = []
         isComplete = false
         syncError = nil
+        backfillFailed = false
         if let saved = Self.read(userId: userId) {
             photos = saved.photos
             isComplete = saved.complete
@@ -78,7 +82,15 @@ final class DarkroomLibrary {
         isComplete = false
         isSyncing = false
         syncError = nil
+        backfillFailed = false
         isLoaded = false
+    }
+
+    /// Older shots are missing and nothing is fetching them: the last sync failed (the head or a
+    /// backfill page) before the library reached its end. A retry, or the connection coming back,
+    /// is what moves it on.
+    var isStalled: Bool {
+        !isComplete && !isSyncing && (syncError != nil || backfillFailed)
     }
 
     // MARK: - Changes made on this phone
@@ -103,11 +115,14 @@ final class DarkroomLibrary {
         }
         syncTask = task
         await task.value
-        syncTask = nil
+        // Only this call's task: a reset and a new account's sync can start while this one
+        // waited, and clearing theirs would let a second sync run beside it.
+        if syncTask == task { syncTask = nil }
     }
 
     private func runSync(userId uid: UUID, photoService: PhotoService, timezone: String) async {
         isSyncing = true
+        backfillFailed = false
         defer { isSyncing = false }
         let epoch = AccountEpoch.current
         func current() -> Bool { AccountEpoch.isCurrent(epoch) && userId == uid && !Task.isCancelled }
@@ -143,8 +158,14 @@ final class DarkroomLibrary {
         while !isComplete, current() {
             guard let oldest = photos.last else { isComplete = true; break }
             let cursor = PhotoService.PhotoCursor(column: .takenAt, sortDate: oldest.takenAt, id: oldest.id)
-            guard let page = try? await photoService.fetchDarkroomPage(userId: uid, limit: Self.pageSize, before: cursor),
-                  current() else { break }
+            let page: (photos: [Photo], next: PhotoService.PhotoCursor?)
+            do {
+                page = try await photoService.fetchDarkroomPage(userId: uid, limit: Self.pageSize, before: cursor)
+            } catch {
+                if current(), !UserFacingError.isCancellation(error) { backfillFailed = true }
+                break
+            }
+            guard current() else { break }
             photos = DarkroomLibraryMerge.appendingOlder(photos, page.photos)
             if page.photos.count < Self.pageSize { isComplete = true }
             scheduleSave()

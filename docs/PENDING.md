@@ -32,16 +32,25 @@ Rewritten 2026-12-18, the day 1.7.13 (build 513) went live.
 2. Have a second account send you a friend request, then open their page: it reads "Add back",
    not "Add friend", on the first look after a fresh launch.
 
-## 1.7.14, in progress
+## 1.7.14, built, not pushed
 
-- **Darkroom "Bringing in older shots" can spin forever.** The library backfill stops quietly
-  when a page read fails, leaves the library incomplete, and the row keeps saying it is
-  bringing in older shots after the work has stopped. Needs a failed state with Retry, and a
-  resume on reconnect. `in progress`
-- **State-ordering sweep.** Look for the same-update `onChange` ordering class that bit the
-  feed card (several values changing in one update, handlers reading each other's half-applied
-  state) in the photo pager, the roll reveal and the Darkroom; and for services that write
-  state after an `await` without checking the account is still the same. `in progress`
+- **Darkroom "Bringing in older shots" could spin forever.** A failed read during the library
+  backfill (or the newest-page read) now leaves the row reading "Couldn't bring in older
+  shots." with Try again, and the connection coming back retries on its own.
+- **The photo viewer when the shot you are on is deleted elsewhere.** If its neighbour slid
+  into the same place, the viewer did not treat it as a new photo: the old zoom stayed on, and
+  the Darkroom kept the deleted shot as the one being viewed. Now it resets like a swipe.
+- **Two Darkroom syncs could run side by side** after an account switch mid-sync. Fixed.
+- Swept for state-ordering and stale-account writes: the photo viewer, the roll reveal and the
+  Darkroom's change handlers, and every observable service with awaits. Nothing else found.
+
+On device:
+1. Darkroom with a long library, airplane mode on during the first open after install (or
+   after signing in): the bottom row reads "Couldn't bring in older shots." with Try again,
+   not a spinner. Turn the network back on: it carries on by itself.
+2. In a roll with a friend, open one of their shots in the roll and zoom in; have them delete
+   it. When the roll catches up (its 60-second check), the next shot shows at normal zoom. On
+   the Duo, the same with the docked Darkroom viewer after a pull to refresh.
 
 ## Queued
 

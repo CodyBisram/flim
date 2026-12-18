@@ -616,14 +616,7 @@ struct PhotoPagerView: View {
                     .padding(.top, 64)
             }
         }
-        .onChange(of: selection) { _, _ in
-            // Fresh photo, fresh zoom state (otherwise the last photo's zoom carries over).
-            // `pinchStart` belongs to that set: leaving it behind means a pinch still in flight
-            // when the page turns springs the NEW photo back to the old one's resting scale.
-            scale = 1; offset = .zero; lastOffset = .zero; pinchStart = nil
-            if let current { onShow(current) }
-            Task { await resolveAround(selection) }
-        }
+        .onChange(of: selection) { _, _ in showingNewPhoto() }
         // Membership can change under an OPEN pager: a presenting view's cover content keeps
         // re-evaluating, and the Darkroom's 60s develop-poll reassigns its photos when a roll
         // co-member's delete lands, shifting every later index down by one. `selection` is a
@@ -642,7 +635,15 @@ struct PhotoPagerView: View {
             } else {
                 // The viewed photograph itself is gone (deleted from another device): land
                 // on its neighbour rather than whatever inherited its slot.
-                selection = min(selection, newIds.count - 1)
+                let landing = min(selection, newIds.count - 1)
+                if landing != selection {
+                    selection = landing
+                } else {
+                    // The neighbour slid into the same index, so `selection` does not change
+                    // and its handler never runs: without this the deleted photo's zoom stayed
+                    // on the neighbour and the presenter kept the deleted id as the one shown.
+                    showingNewPhoto()
+                }
             }
         }
         .task {
@@ -2254,6 +2255,16 @@ struct PhotoPagerView: View {
     /// well `photoPage` renders once `CachedImage`'s `onFailure` marks the photo in
     /// `failedPhotoIds`; that failure is per-photo state, not something this function has to know
     /// about.
+    /// A different photograph is now the one on screen: fresh zoom state (otherwise the last
+    /// photo's zoom carries over; `pinchStart` belongs to that set, or a pinch still in flight
+    /// when the page turns springs the NEW photo back to the old one's resting scale), the
+    /// presenter told, and the window around it resolved.
+    private func showingNewPhoto() {
+        scale = 1; offset = .zero; lastOffset = .zero; pinchStart = nil
+        if let current { onShow(current) }
+        Task { await resolveAround(selection) }
+    }
+
     private func resolveAround(_ index: Int) async {
         guard auth.currentUser?.id != nil else { return }
         // Deliberately no reset-to-empty here anymore. `reactionsByPhoto`/`photoCommentsByPhoto`

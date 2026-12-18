@@ -845,7 +845,9 @@ Text("Darkroom")
         .onChange(of: network.isConnected) { _, on in
             // The month rung's own error state too: a month whose fetch failed offline can sit
             // on it while other months' rows are loaded.
-            if on, !vm.isLoading, (vm.error != nil && vm.photos.isEmpty) || (zoom == .month && monthBody == .error) {
+            if on, !vm.isLoading,
+               (vm.error != nil && vm.photos.isEmpty) || (zoom == .month && monthBody == .error)
+                || (usesLibrary && library.isStalled) {
                 Task { await reload() }
             }
         }
@@ -1058,7 +1060,25 @@ Text("Darkroom")
                 }
             }
             if usesLibrary {
-                if !library.isComplete {
+                if library.isStalled {
+                    // The backfill stopped on a failed read: say so and offer the retry, rather
+                    // than a spinner for work that is no longer happening. The connection coming
+                    // back retries on its own (see the `network.isConnected` handler).
+                    HStack(spacing: 10) {
+                        Text("Couldn't bring in older shots.")
+                            .flimFont(14, relativeTo: .subheadline)
+                            .foregroundStyle(FlimTheme.textSecondary)
+                        Button("Try again") {
+                            Haptics.tap()
+                            Task { await reload() }
+                        }
+                        .flimFont(14, relativeTo: .subheadline)
+                        .foregroundStyle(accent)
+                        .frame(minHeight: 44)
+                        .disabled(vm.isLoading)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 64)
+                } else if !library.isComplete {
                     // The backfill is still bringing older months.
                     HStack(spacing: 10) {
                         ProgressView().controlSize(.small).tint(FlimTheme.textSecondary)
