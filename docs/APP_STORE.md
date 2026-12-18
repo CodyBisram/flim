@@ -50,7 +50,9 @@ When the invite list opens, the pair below is worth revisiting. Its real gain is
 Both fields are metadata, editable on any submission, so this costs nothing to defer.
 
 ## Promotional text (170 char max, editable anytime without review)
-> Start a roll for the birthday, the trip, the night out. Everyone shoots into it, nobody sees a frame, and twelve hours later the whole roll reveals at once. (156 chars, from 2026-10-15)
+> JOINUS window, 2026-12-17 to 2026-12-20: No invite yet? Enter code JOINUS through Sunday. Start a roll for the trip or the night out. Everyone shoots into it, and twelve hours later the roll reveals at once. (166 chars. The code stops working at the end of Sunday Dec 20 ET: switch back to the line below on Monday Dec 21.)
+>
+> Standing: Start a roll for the birthday, the trip, the night out. Everyone shoots into it, nobody sees a frame, and twelve hours later the whole roll reveals at once. (156 chars, from 2026-10-15)
 >
 > Superseded, 1.5.1 window: Chapters: on the first of the month, the month you shared arrives on your page. It plays like a reveal and ends on the month in numbers. Every past month is there. (162 chars, for the 1.5.1 window)
 >
@@ -155,6 +157,30 @@ without either word appearing here.
 
 Two rules if this is edited again: never repeat a word across name, subtitle and keywords, and do
 not add plurals of words already present. Apple handles both.
+
+## What's New (version 1.7.13), build 513, draft 2026-12-17
+
+Leads with the highlights reel, the change people in big rolls asked for (the Epcot and
+Jollywood rolls, 295 and 205 frames, that nobody finished).
+
+> **PASTE ONLY THE INDENTED BLOCK BELOW.** Everything under "Ship notes" is internal.
+
+    Big rolls get a highlights reel. When a roll comes back with more than 30 shots, the reveal plays the best 30 from across the day, with at least one from everyone who shot. Tap See all to go to the whole roll whenever you like.
+
+    Reaching the last frame of a reveal now counts as watching it, so the Rolls dot clears on its own.
+
+    The feed loads faster when you open the app.
+
+    Fixes. Someone who asked to be friends shows Add back on their page. The comment bar sits flush with the keyboard. Roll photos no longer have a date stamp over the frame.
+
+### Ship notes (internal, do NOT paste)
+
+Submit build 513 (9a7a19d; the two commits after it are data files only). CI's Build & test and
+Deploy to TestFlight both passed on it. No server change has to land first: the one 1.7.13-era
+migration (2026-12-15_cron_edge_timeouts.sql) only affects the edge-timeout count. No new data
+collection, so the App Privacy label is unchanged. The review account (applereview) is intact.
+After submitting: `gh workflow run asc-watch.yml -f version=1.7.13`. When it is live:
+`update app_release_gate set latest_version = '1.7.13';`
 
 ## What's New (version 1.6.3), build TBD, updated 2026-10-21
 
