@@ -73,6 +73,7 @@ enum CameraPreviewTrace {
             "app \(appState)",
             "thermal \(thermalState)",
             "launch+\(Int(Date().timeIntervalSince(launchedAt)))s",
+            "screens \(ScreenTrail.summary)",
             "presented \(presentedChain)",
         ].joined(separator: " · ")
     }

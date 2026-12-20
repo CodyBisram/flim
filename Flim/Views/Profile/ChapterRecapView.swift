@@ -129,7 +129,13 @@ struct ChapterRecapView: View {
         if docked { onClose() } else { dismiss() }
     }
 
+    // Named for the diagnostics (ScreenTrail).
     var body: some View {
+        screenBody.traceScreen("chapterRecap")
+    }
+
+    @ViewBuilder
+    private var screenBody: some View {
         if AppInfo.is17 {
             // 1.7: the box, the player and the closing card all sit on the chosen desk.
             recapBody.modifier(DeskEnvironment())

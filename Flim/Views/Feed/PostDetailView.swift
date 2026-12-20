@@ -129,7 +129,13 @@ struct PostDetailView: View {
         return true
     }
 
+    // Named for the diagnostics (ScreenTrail).
     var body: some View {
+        screenBody.traceScreen("postDetail")
+    }
+
+    @ViewBuilder
+    private var screenBody: some View {
         ZStack {
             DeskGround()
 

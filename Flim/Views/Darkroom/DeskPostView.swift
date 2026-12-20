@@ -36,7 +36,13 @@ struct DeskPostView: View {
     /// Offered only while this week's Spotlight is known and open for this account.
     private var spotlightOffered: Bool { feed.currentSpotlightEntry != nil }
 
+    // Named for the diagnostics (ScreenTrail).
     var body: some View {
+        screenBody.traceScreen("post")
+    }
+
+    @ViewBuilder
+    private var screenBody: some View {
         VStack(spacing: 0) {
             header
             ScrollView {

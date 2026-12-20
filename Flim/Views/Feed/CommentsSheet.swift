@@ -110,7 +110,13 @@ struct CommentsSheet: View {
     /// Conversations in the order they began, each reply under the comment it answers.
     private var threads: [CommentThread<CommentInfo>] { CommentThreads.build(comments) }
 
+    // Named for the diagnostics (ScreenTrail).
     var body: some View {
+        screenBody.traceScreen("comments")
+    }
+
+    @ViewBuilder
+    private var screenBody: some View {
         if docked {
             VStack(spacing: 0) {
                 dockedHeader

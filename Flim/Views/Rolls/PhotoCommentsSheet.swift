@@ -36,7 +36,13 @@ struct PhotoCommentsSheet: View {
 
     private var canSend: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
+    // Named for the diagnostics (ScreenTrail).
     var body: some View {
+        screenBody.traceScreen("photoComments")
+    }
+
+    @ViewBuilder
+    private var screenBody: some View {
         NavigationStack {
             ZStack {
                 VStack(spacing: 0) {

@@ -17,10 +17,24 @@ final class CameraPreviewTraceTests: XCTestCase {
         XCTAssertEqual(value, 7)
         let context = try XCTUnwrap(during?["context"] as? String, "no note on disk while the build ran")
         XCTAssertTrue(context.hasPrefix("site test · build "), context)
-        for part in ["tab ", "keyboard ", "thermal ", "presented "] {
+        for part in ["tab ", "keyboard ", "thermal ", "screens ", "presented "] {
             XCTAssertTrue(context.contains(part), "\(part) missing from \(context)")
         }
         XCTAssertNotNil(during?["at"] as? TimeInterval)
         XCTAssertFalse(FileManager.default.fileExists(atPath: url.path), "the note outlived its build")
+    }
+
+    func testScreenTrailNamesWhatIsOpenAndClosesTheTopOne() {
+        let before = ScreenTrail.open
+        ScreenTrail.opened("viewer")
+        ScreenTrail.opened("post")
+        ScreenTrail.opened("viewer")
+        XCTAssertEqual(Array(ScreenTrail.open.suffix(3)), ["viewer", "post", "viewer"])
+        ScreenTrail.closed("viewer")
+        XCTAssertEqual(Array(ScreenTrail.open.suffix(2)), ["viewer", "post"])
+        XCTAssertTrue(ScreenTrail.summary.hasSuffix("viewer > post"), ScreenTrail.summary)
+        ScreenTrail.closed("post")
+        ScreenTrail.closed("viewer")
+        XCTAssertEqual(ScreenTrail.open, before)
     }
 }

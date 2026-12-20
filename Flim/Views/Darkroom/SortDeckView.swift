@@ -125,7 +125,13 @@ struct SortDeckView: View {
         return CGSize(width: area.height * cardAspect, height: area.height)
     }
 
+    // Named for the diagnostics (ScreenTrail).
     var body: some View {
+        screenBody.traceScreen("sortDeck")
+    }
+
+    @ViewBuilder
+    private var screenBody: some View {
         // 1.7: on the chosen desk, like every other screen (owner, 2026-11-18: always-Slate
         // screens read as a stale desk).
         deckBody

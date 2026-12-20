@@ -90,7 +90,13 @@ struct RollRevealView: View {
     /// the played list, never a raw offset into the full roll.
     private var currentPhoto: Photo? { viewModel.playedDeck[safe: viewModel.index] }
 
+    // Named for the diagnostics (ScreenTrail).
     var body: some View {
+        screenBody.traceScreen("reveal")
+    }
+
+    @ViewBuilder
+    private var screenBody: some View {
         // 1.7: on the chosen desk, like every other screen (owner, 2026-11-18: always-Slate
         // screens read as a stale desk).
         deckBody

@@ -441,7 +441,13 @@ struct PhotoPagerView: View {
         _selection = State(initialValue: min(max(startIndex, 0), max(0, photos.count - 1)))
     }
 
+    // Named for the diagnostics (ScreenTrail).
     var body: some View {
+        screenBody.traceScreen("viewer")
+    }
+
+    @ViewBuilder
+    private var screenBody: some View {
         // The viewer carries its own stack so a profile PUSHES, with the system back button,
         // exactly as it does from the feed. It used to be presented as a sheet instead, which put
         // UserPageView at the root of its own stack: no back button is generated for a root, so

@@ -158,6 +158,23 @@ without either word appearing here.
 Two rules if this is edited again: never repeat a word across name, subtitle and keywords, and do
 not add plurals of words already present. Apple handles both.
 
+## What's New (version 1.7.14), build 516, approved 2026-12-20
+
+> **PASTE ONLY THE INDENTED BLOCK BELOW.** Everything under "Ship notes" is internal.
+
+    The Darkroom tells you when older shots stop loading, with a Try again button, instead of spinning forever.
+
+    Fixes. If a shot you're viewing gets deleted, the next one opens at normal zoom. Better reporting to help us track down a freeze some people hit while adding a caption.
+
+### Ship notes (internal, do NOT paste)
+
+Submit build 516: it adds screen names to the camera diagnostic on top of build 515 (f0b77c6),
+which was checked on the owner's phone 2026-12-20 (camera, a Darkroom post with a caption). No
+server change has to land first.
+
+After submitting: `gh workflow run asc-watch.yml -f version=1.7.14`. When it is live:
+`update app_release_gate set latest_version = '1.7.14';`
+
 ## What's New (version 1.7.13), build 513, draft 2026-12-17
 
 Leads with the highlights reel, the change people in big rolls asked for (the Epcot and
