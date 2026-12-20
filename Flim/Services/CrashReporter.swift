@@ -56,17 +56,17 @@ final class CrashReporter: NSObject, MXMetricManagerSubscriber {
             for diagnostic in payload.crashDiagnostics ?? [] {
                 record(kind: "crash", detail: Self.crashSummary(diagnostic),
                        diagnostic: diagnostic, tree: diagnostic.callStackTree,
-                       occurredAt: payload.timeStampEnd)
+                       occurredAt: payload.timeStampEnd, windowStart: payload.timeStampBegin)
             }
             for diagnostic in payload.hangDiagnostics ?? [] {
                 record(kind: "hang", detail: "\(diagnostic.hangDuration)",
                        diagnostic: diagnostic, tree: diagnostic.callStackTree,
-                       occurredAt: payload.timeStampEnd)
+                       occurredAt: payload.timeStampEnd, windowStart: payload.timeStampBegin)
             }
             for diagnostic in payload.cpuExceptionDiagnostics ?? [] {
                 record(kind: "cpuException", detail: "\(diagnostic.totalCPUTime)",
                        diagnostic: diagnostic, tree: diagnostic.callStackTree,
-                       occurredAt: payload.timeStampEnd)
+                       occurredAt: payload.timeStampEnd, windowStart: payload.timeStampBegin)
             }
         }
     }
@@ -92,6 +92,8 @@ final class CrashReporter: NSObject, MXMetricManagerSubscriber {
         let occurredAt: Date
         /// Call stack tree, already serialised to JSON.
         let tree: String
+        /// What the app did just before (`EventTrail`). Nil for an entry from before 1.7.15.
+        let events: [EventTrail.Uploaded]?
     }
 
     /// A one-line cause for a crash row: why iOS killed the process, plus the exception/signal it
@@ -113,7 +115,7 @@ final class CrashReporter: NSObject, MXMetricManagerSubscriber {
     // subclass, not on the MXDiagnostic base; `metaData` and `applicationVersion` do live on the
     // base, which is why the diagnostic itself is still worth taking.
     private func record(kind: String, detail: String, diagnostic: MXDiagnostic,
-                        tree: MXCallStackTree, occurredAt: Date) {
+                        tree: MXCallStackTree, occurredAt: Date, windowStart: Date) {
         logger.fault("[\(kind, privacy: .public)] \(detail, privacy: .public)")
         let treeData = tree.jsonRepresentation()
         let treeJSONObject = (try? JSONSerialization.jsonObject(with: treeData)) ?? [:]
@@ -127,27 +129,32 @@ final class CrashReporter: NSObject, MXMetricManagerSubscriber {
             osVersion: meta.osVersion,
             deviceModel: meta.deviceType,
             occurredAt: occurredAt,
-            tree: String(data: treeData, encoding: .utf8) ?? "{}"
+            tree: String(data: treeData, encoding: .utf8) ?? "{}",
+            // MetricKit's window can be wide; the latest events in it, from ten minutes before.
+            events: EventTrail.uploaded(EventTrail.shared.events(
+                from: windowStart.addingTimeInterval(-600), to: occurredAt.addingTimeInterval(60)))
         ), treeObject: treeJSONObject)
     }
 
-    /// A note from the app itself rather than from MetricKit (see `CameraPreviewTrace`): stored
-    /// and uploaded like a diagnostic, with no call stack. The version, build, OS and model are
-    /// read the way MetricKit reports them, so it lines up with the crash rows beside it.
+    /// A note from the app itself rather than from MetricKit (a slow camera viewfinder, a freeze):
+    /// stored and uploaded like a diagnostic, with no call stack and with the recent events around
+    /// `occurredAt`. The version, build, OS and model are read the way MetricKit reports them, so
+    /// it lines up with the crash rows beside it.
     @MainActor
-    func recordBreadcrumb(_ detail: String, occurredAt: Date = .now) {
-        logger.notice("[breadcrumb] \(detail, privacy: .public)")
+    func recordNote(kind: String = "breadcrumb", detail: String, occurredAt: Date = .now) {
+        logger.notice("[\(kind, privacy: .public)] \(detail, privacy: .public)")
         let info = Bundle.main.infoDictionary
         store(Record(
             id: UUID().uuidString,
-            kind: "breadcrumb",
+            kind: kind,
             detail: detail,
             appVersion: info?["CFBundleShortVersionString"] as? String ?? "unknown",
             appBuild: info?["CFBundleVersion"] as? String ?? "unknown",
             osVersion: "\(UIDevice.current.systemName) \(UIDevice.current.systemVersion)",
             deviceModel: FeedbackService.deviceModel,
             occurredAt: occurredAt,
-            tree: "{}"
+            tree: "{}",
+            events: EventTrail.uploaded(EventTrail.shared.around(occurredAt))
         ), treeObject: [String: Any]())
     }
 
@@ -166,7 +173,8 @@ final class CrashReporter: NSObject, MXMetricManagerSubscriber {
             // False until the insert lands. `retryPendingUploads()` re-sends anything still
             // false on a later launch, so a diagnostic captured while offline isn't lost.
             "uploaded": false,
-            "callStackTree": treeObject
+            "callStackTree": treeObject,
+            "recentEvents": (record.events ?? []).map { ["at": $0.at, "e": $0.e] }
         ]
         if let line = try? JSONSerialization.data(withJSONObject: entry),
            let text = String(data: line, encoding: .utf8) {
@@ -207,7 +215,11 @@ final class CrashReporter: NSObject, MXMetricManagerSubscriber {
                     appBuild: entry["appBuild"] as? String ?? "unknown",
                     osVersion: entry["osVersion"] as? String ?? "unknown",
                     deviceModel: entry["deviceModel"] as? String ?? "unknown",
-                    occurredAt: occurred, tree: tree
+                    occurredAt: occurred, tree: tree,
+                    events: (entry["recentEvents"] as? [[String: String]])?.compactMap { item in
+                        guard let at = item["at"], let e = item["e"] else { return nil }
+                        return EventTrail.Uploaded(at: at, e: e)
+                    }
                 ))
             }
         }
@@ -272,13 +284,16 @@ final class CrashReporter: NSObject, MXMetricManagerSubscriber {
             let device_model: String
             let occurred_at: Date
             let call_stack_tree: String
+            /// Left out when nil, so a retried entry from before 1.7.15 inserts as it always did.
+            let recent_events: [EventTrail.Uploaded]?
         }
         Task { [weak self] in
             let userId = (try? await supabase.auth.session)?.user.id
             let insert = Insert(user_id: userId, kind: record.kind, detail: record.detail,
                                 app_version: record.appVersion, app_build: record.appBuild,
                                 os_version: record.osVersion, device_model: record.deviceModel,
-                                occurred_at: record.occurredAt, call_stack_tree: record.tree)
+                                occurred_at: record.occurredAt, call_stack_tree: record.tree,
+                                recent_events: record.events)
             do {
                 try await supabase.from("crash_diagnostics").insert(insert).execute()
                 // Only now is it safe to stop retrying this one.

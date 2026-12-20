@@ -16,13 +16,10 @@ import UIKit
 /// thermal state.
 @MainActor
 enum CameraPreviewTrace {
-    /// The 1.7 tab that is selected, kept by `MainTabView`. -1 until it says.
-    static var selectedTab = -1
     /// A build at least this long is felt as a freeze.
     static let slowThreshold: TimeInterval = 0.5
 
     private static var buildsThisLaunch = 0
-    private static let launchedAt = Date()
 
     /// Internal for tests.
     static let pendingURL: URL = {
@@ -41,87 +38,29 @@ enum CameraPreviewTrace {
                                                                    "context": context]) {
             try? data.write(to: pendingURL, options: .atomic)
         }
+        EventTrail.shared.log("camera view build \(site)", at: startedAt)
         let result = build()
         let elapsed = Date().timeIntervalSince(startedAt)
         try? FileManager.default.removeItem(at: pendingURL)
+        EventTrail.shared.log("camera view built \(site) \(String(format: "%.2f", elapsed))s")
         if elapsed >= slowThreshold {
-            CrashReporter.shared.recordBreadcrumb(
-                "cameraPreview slow \(String(format: "%.1f", elapsed))s · \(context)", occurredAt: startedAt)
+            CrashReporter.shared.recordNote(
+                detail: "cameraPreview slow \(String(format: "%.1f", elapsed))s · \(context)", occurredAt: startedAt)
         }
         return result
     }
 
     /// Called once at launch: a note still on disk means the last process died inside a build.
     static func reportUnfinished() {
-        _ = launchedAt  // starts the launch clock the notes count from
         guard let data = try? Data(contentsOf: pendingURL) else { return }
         try? FileManager.default.removeItem(at: pendingURL)
         let note = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
         let at = (note?["at"] as? TimeInterval).map(Date.init(timeIntervalSince1970:)) ?? .now
         let context = note?["context"] as? String ?? "unknown"
-        CrashReporter.shared.recordBreadcrumb("cameraPreview never finished · \(context)", occurredAt: at)
+        CrashReporter.shared.recordNote(detail: "cameraPreview never finished · \(context)", occurredAt: at)
     }
 
     private static func describe(site: String) -> String {
-        let chrome = DeskChrome.shared
-        return [
-            "site \(site)",
-            "build \(buildsThisLaunch)",
-            "tab \(tabName(selectedTab))",
-            "keyboard \(chrome.keyboardUp ? "up" : "down")",
-            "selecting \(chrome.selecting)",
-            "app \(appState)",
-            "thermal \(thermalState)",
-            "launch+\(Int(Date().timeIntervalSince(launchedAt)))s",
-            "screens \(ScreenTrail.summary)",
-            "presented \(presentedChain)",
-        ].joined(separator: " · ")
-    }
-
-    private static func tabName(_ tab: Int) -> String {
-        switch tab {
-        case DeskTabBar.camera: "camera"
-        case DeskTabBar.darkroom: "darkroom"
-        case DeskTabBar.rolls: "rolls"
-        case DeskTabBar.feed: "feed"
-        case DeskTabBar.you: "you"
-        default: "\(tab)"
-        }
-    }
-
-    private static var appState: String {
-        switch UIApplication.shared.applicationState {
-        case .active: "active"
-        case .inactive: "inactive"
-        case .background: "background"
-        @unknown default: "unknown"
-        }
-    }
-
-    private static var thermalState: String {
-        switch ProcessInfo.processInfo.thermalState {
-        case .nominal: "nominal"
-        case .fair: "fair"
-        case .serious: "serious"
-        case .critical: "critical"
-        @unknown default: "unknown"
-        }
-    }
-
-    /// The view controllers presented over the window's root, outermost first, by type name
-    /// with generics cut off: "none", or e.g. "PresentationHostingController > UIActivityViewController".
-    private static var presentedChain: String {
-        let window = UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .flatMap(\.windows)
-            .first(where: \.isKeyWindow)
-        var names: [String] = []
-        var next = window?.rootViewController?.presentedViewController
-        while let controller = next, names.count < 6 {
-            let name = String(describing: type(of: controller))
-            names.append(String(name.prefix(while: { $0 != "<" })))
-            next = controller.presentedViewController
-        }
-        return names.isEmpty ? "none" : names.joined(separator: " > ")
+        "site \(site) · build \(buildsThisLaunch) · \(AppContext.summary())"
     }
 }

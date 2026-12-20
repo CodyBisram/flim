@@ -706,11 +706,21 @@ final class CameraViewModel: NSObject {
         zoomFactor = rawFactor / baseZoomFactor
     }
 
+    /// A blocking session start or stop, written to the diagnostics' recent events (`EventTrail`)
+    /// with how long it took: a viewfinder built while one is in flight waits on it, and a freeze
+    /// on 1.7.13 had the main thread waiting on the camera service.
+    nonisolated private static func timedSession(_ what: String, _ call: () -> Void) {
+        let start = Date()
+        EventTrail.shared.log("camera session \(what)", at: start)
+        call()
+        EventTrail.shared.log("camera session \(what) done \(String(format: "%.2f", Date().timeIntervalSince(start)))s")
+    }
+
     func startRunning() {
         wantsSessionRunning = true
         guard !session.isRunning else { return }
         Task.detached(priority: .userInitiated) { [weak self] in
-            self?.session.startRunning()
+            Self.timedSession("start") { self?.session.startRunning() }
             // Logged after the call returns and only if the session really is running, which is
             // the closest honest signal available for "there are frames on screen" without adding
             // a video data output purely to observe one. Authorization is not this: the funnel
@@ -744,7 +754,7 @@ final class CameraViewModel: NSObject {
         faceRects = []
         let session = self.session
         Task.detached(priority: .userInitiated) { [weak self] in
-            session.stopRunning()
+            Self.timedSession("stop") { session.stopRunning() }
             // A return to the tab inside this stop found the session still running and started
             // nothing; without this the stop then lands and the viewfinder stays black.
             await self?.restartIfWantedAgain()
@@ -758,7 +768,7 @@ final class CameraViewModel: NSObject {
         faceRects = []
         let session = self.session
         Task.detached(priority: .userInitiated) { [weak self] in
-            session.stopRunning()
+            Self.timedSession("stop") { session.stopRunning() }
             await self?.restartIfWantedAgain()
         }
     }
@@ -968,7 +978,7 @@ extension CameraViewModel {
             let session = self.session
             Task.detached(priority: .userInitiated) { [weak self] in
                 guard session.isRunning else { return }
-                session.stopRunning()
+                Self.timedSession("stop") { session.stopRunning() }
                 // The tab came back before this ran: its start saw a running session and did
                 // nothing, so start it again rather than leave the shutter over a stopped camera.
                 await self?.restartIfWantedAgain()
@@ -1009,7 +1019,7 @@ extension CameraViewModel {
         isRestartingSession = true
         let session = self.session
         Task.detached(priority: .userInitiated) { [weak self] in
-            if !session.isRunning { session.startRunning() }
+            if !session.isRunning { Self.timedSession("restart") { session.startRunning() } }
             let running = session.isRunning
             let interrupted = session.isInterrupted
             await self?.finishRestart(running: running, interrupted: interrupted, isUserRetry: isUserRetry)
@@ -1022,7 +1032,7 @@ extension CameraViewModel {
         if running, !wantsSessionRunning {
             // The tab was left while the restart was in flight; honor that stop.
             let session = self.session
-            Task.detached(priority: .userInitiated) { session.stopRunning() }
+            Task.detached(priority: .userInitiated) { Self.timedSession("stop") { session.stopRunning() } }
         } else if running {
             clearUnavailableIfRunning()
         } else if wantsSessionRunning, !interrupted {

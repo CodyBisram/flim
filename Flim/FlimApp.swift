@@ -15,9 +15,9 @@ struct FlimApp: App {
         // MetricKit crash/hang diagnostics, see CrashReporter for why this exists alongside
         // Xcode Organizer's automatic crash reports. Must be added on every launch, not just
         // the first, to receive payloads queued since the previous session.
-        CrashReporter.shared.start()
-        // A camera viewfinder build the last process never came back from (see CameraPreviewTrace).
-        CameraPreviewTrace.reportUnfinished()
+        // With the recent-events log, the freeze detector, and anything the last launch was killed
+        // in the middle of (see Diagnostics).
+        Diagnostics.start()
 
         // One-shot cache purge. Builds 255 through 261 could file the wrong photograph's
         // bytes under another post's cache keys (the feed's index-keyed URL bug), and a

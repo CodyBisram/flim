@@ -11,12 +11,16 @@ import SwiftUI
 enum ScreenTrail {
     private(set) static var open: [String] = []
 
-    static func opened(_ name: String) { open.append(name) }
+    static func opened(_ name: String) {
+        open.append(name)
+        EventTrail.shared.log("open \(name)")
+    }
 
     /// The latest one by that name: two of the same screen can be open at once (a viewer over a
     /// viewer), and the one closing is the one on top.
     static func closed(_ name: String) {
         if let index = open.lastIndex(of: name) { open.remove(at: index) }
+        EventTrail.shared.log("close \(name)")
     }
 
     static var summary: String { open.isEmpty ? "none" : open.joined(separator: " > ") }

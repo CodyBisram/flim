@@ -359,9 +359,11 @@ struct MainTabView: View {
             .animation(.snappy(duration: 0.25), value: DeskChrome.shared.hidesBar)
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
                 DeskChrome.shared.keyboardUp = true
+                EventTrail.shared.log("keyboard up")
             }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
                 DeskChrome.shared.keyboardUp = false
+                EventTrail.shared.log("keyboard down")
             }
             .background(DeskGround())
             .environment(\.deskLayout, layout)
@@ -499,8 +501,11 @@ struct MainTabView: View {
 
     var body: some View {
         places
-        // Which tab a camera viewfinder build happened under (CameraPreviewTrace).
-        .onChange(of: selected, initial: true) { _, tab in CameraPreviewTrace.selectedTab = tab }
+        // Which tab the diagnostics say you were on (AppContext, EventTrail).
+        .onChange(of: selected, initial: true) { _, tab in
+            AppContext.selectedTab = tab
+            EventTrail.shared.log("tab \(AppContext.tabName(tab))")
+        }
         // Tint via the OBSERVED accentColor (not the static accent) so the tab bar
         // re-tints the moment the user picks a new accent, the static read never invalidates
         // this view, which left the old color until a relaunch.
