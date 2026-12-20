@@ -400,7 +400,7 @@ struct V2PersonalPlace: View {
         } else if camera.model.permission == .denied {
             V2CameraDenied()
         } else {
-            CameraPreview(session: camera.model.session, camera: camera.model, onShutter: { camera.shutter() })
+            CameraPreview(session: camera.model.session, camera: camera.model, onShutter: { camera.shutter() }, site: "v2")
                 .overlay {
                     if let reticle = camera.model.focusReticle {
                         Rectangle()

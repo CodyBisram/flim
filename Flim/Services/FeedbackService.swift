@@ -31,7 +31,7 @@ enum FeedbackService {
     /// the same kind of raw identifier as `deviceType` on a crash row (see CrashReporter), so a
     /// feedback report and a crash from the same device read the same way when lined up side by
     /// side.
-    private static var deviceModel: String {
+    static var deviceModel: String {
         var systemInfo = utsname()
         uname(&systemInfo)
         return withUnsafePointer(to: &systemInfo.machine) { pointer -> String in

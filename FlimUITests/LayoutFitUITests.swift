@@ -86,4 +86,41 @@ final class LayoutFitUITests: XCTestCase {
         XCTAssertLessThanOrEqual(tags.frame.maxY, post.frame.minY, "Tag friends is under the Post button")
         XCTAssertTrue(app.windows.firstMatch.frame.contains(tags.frame), "Tag friends is off screen")
     }
+
+    /// Tayo (2026-12-19, 1.7.13): the app froze while adding a caption before posting. Types a
+    /// caption long enough to wrap to four lines and back, which re-measures what sits under the
+    /// photo on every line break, and requires each keystroke to land.
+    func testPostCaptionTypingStaysResponsive() {
+        let app = launch(["-pagerPreviewDemo", "-deskPost"])
+        let caption = app.descendants(matching: .any)["postCaption"].firstMatch
+        XCTAssertTrue(caption.waitForExistence(timeout: 15), "the caption field never appeared")
+        caption.tap()
+        let text = "Golden hour on the roof with everyone before dinner, the light was doing something"
+            + " unreal and nobody wanted to go back inside yet"
+        let start = Date()
+        caption.typeText(text)
+        keep("post-caption-typed")
+        XCTAssertLessThan(Date().timeIntervalSince(start), 30, "typing the caption took too long")
+        XCTAssertEqual(caption.value as? String, text, "not every keystroke landed")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tag friends'")).firstMatch.tap()
+    }
+
+    /// The same, reached the way the app reaches it: Post from the Darkroom viewer, so the
+    /// caption's keyboard comes up over the viewer as well as over Post.
+    func testPostCaptionFromViewerStaysResponsive() {
+        let app = launch(["-pagerPreviewDemo", "-pagerNight"])
+        let post = app.buttons.matching(NSPredicate(format: "label == 'Post'")).firstMatch
+        XCTAssertTrue(post.waitForExistence(timeout: 15), "the viewer's Post never appeared")
+        post.tap()
+        let caption = app.descendants(matching: .any)["postCaption"].firstMatch
+        XCTAssertTrue(caption.waitForExistence(timeout: 10), "Post's caption field never appeared")
+        caption.tap()
+        let text = "Golden hour on the roof with everyone before dinner, the light was doing something"
+            + " unreal and nobody wanted to go back inside yet"
+        let start = Date()
+        caption.typeText(text)
+        keep("viewer-post-caption-typed")
+        XCTAssertLessThan(Date().timeIntervalSince(start), 30, "typing the caption took too long")
+        XCTAssertEqual(caption.value as? String, text, "not every keystroke landed")
+    }
 }

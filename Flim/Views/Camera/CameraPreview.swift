@@ -30,10 +30,18 @@ struct CameraPreview: UIViewRepresentable {
     /// starts inside one of these, so a control's own action always wins over tap-to-focus,
     /// no matter how SwiftUI and this UIKit view's hit-testing happen to interleave.
     var excludedRegions: [CGRect] = []
+    /// Which layout built it, for `CameraPreviewTrace`.
+    var site = "camera"
 
     func makeCoordinator() -> Coordinator { Coordinator(camera: camera, onShutter: onShutter) }
 
+    // Timed and noted as a whole (`CameraPreviewTrace`): a freeze on 1.7.13 had the main thread
+    // waiting on the camera service somewhere in here, with no camera on screen.
     func makeUIView(context: Context) -> PreviewView {
+        CameraPreviewTrace.measure(site: site) { makePreview(context: context) }
+    }
+
+    private func makePreview(context: Context) -> PreviewView {
         let view = PreviewView()
         view.previewLayer.session = session
         view.previewLayer.videoGravity = .resizeAspectFill

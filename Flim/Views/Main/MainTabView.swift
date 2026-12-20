@@ -499,6 +499,8 @@ struct MainTabView: View {
 
     var body: some View {
         places
+        // Which tab a camera viewfinder build happened under (CameraPreviewTrace).
+        .onChange(of: selected, initial: true) { _, tab in CameraPreviewTrace.selectedTab = tab }
         // Tint via the OBSERVED accentColor (not the static accent) so the tab bar
         // re-tints the moment the user picks a new accent, the static read never invalidates
         // this view, which left the old color until a relaunch.

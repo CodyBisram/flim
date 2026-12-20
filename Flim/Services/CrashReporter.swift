@@ -1,5 +1,6 @@
 import Foundation
 import MetricKit
+import UIKit
 import Supabase
 import os
 
@@ -117,7 +118,7 @@ final class CrashReporter: NSObject, MXMetricManagerSubscriber {
         let treeData = tree.jsonRepresentation()
         let treeJSONObject = (try? JSONSerialization.jsonObject(with: treeData)) ?? [:]
         let meta = diagnostic.metaData
-        let record = Record(
+        store(Record(
             id: UUID().uuidString,
             kind: kind,
             detail: detail,
@@ -127,8 +128,31 @@ final class CrashReporter: NSObject, MXMetricManagerSubscriber {
             deviceModel: meta.deviceType,
             occurredAt: occurredAt,
             tree: String(data: treeData, encoding: .utf8) ?? "{}"
-        )
+        ), treeObject: treeJSONObject)
+    }
 
+    /// A note from the app itself rather than from MetricKit (see `CameraPreviewTrace`): stored
+    /// and uploaded like a diagnostic, with no call stack. The version, build, OS and model are
+    /// read the way MetricKit reports them, so it lines up with the crash rows beside it.
+    @MainActor
+    func recordBreadcrumb(_ detail: String, occurredAt: Date = .now) {
+        logger.notice("[breadcrumb] \(detail, privacy: .public)")
+        let info = Bundle.main.infoDictionary
+        store(Record(
+            id: UUID().uuidString,
+            kind: "breadcrumb",
+            detail: detail,
+            appVersion: info?["CFBundleShortVersionString"] as? String ?? "unknown",
+            appBuild: info?["CFBundleVersion"] as? String ?? "unknown",
+            osVersion: "\(UIDevice.current.systemName) \(UIDevice.current.systemVersion)",
+            deviceModel: FeedbackService.deviceModel,
+            occurredAt: occurredAt,
+            tree: "{}"
+        ), treeObject: [String: Any]())
+    }
+
+    /// Keeps a record in the on-device log, flagged pending, and uploads it.
+    private func store(_ record: Record, treeObject: Any) {
         let entry: [String: Any] = [
             "id": record.id,
             "kind": record.kind,
@@ -142,7 +166,7 @@ final class CrashReporter: NSObject, MXMetricManagerSubscriber {
             // False until the insert lands. `retryPendingUploads()` re-sends anything still
             // false on a later launch, so a diagnostic captured while offline isn't lost.
             "uploaded": false,
-            "callStackTree": treeJSONObject
+            "callStackTree": treeObject
         ]
         if let line = try? JSONSerialization.data(withJSONObject: entry),
            let text = String(data: line, encoding: .utf8) {

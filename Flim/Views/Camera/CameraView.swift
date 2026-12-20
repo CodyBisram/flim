@@ -209,7 +209,8 @@ struct CameraView: View {
                 Color.clear
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                CameraPreview(session: camera.session, camera: camera, onShutter: { shutter() }, excludedRegions: controlRegions)
+                CameraPreview(session: camera.session, camera: camera, onShutter: { shutter() }, excludedRegions: controlRegions,
+                              site: "v1")
                     // A 3:4 viewfinder at full screen width, the geometric maximum for a 3:4
                     // box on a modern iPhone, so what the box shows is still exactly the saved
                     // photo (see CameraPreview.swift and CameraViewModel.previewAspectRatio;
@@ -390,7 +391,7 @@ struct CameraView: View {
                     // The band's own top, not the stack's: the stack reports its safe-area frame
                     // (62pt down) even while it draws from the top of the screen.
                     .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).minY }) { deskBandTop = $0 }
-                deskViewfinder
+                deskViewfinder("desk")
                     .layoutPriority(1)
                     // For CameraLayoutUITests: the frame the top bar must stay clear of.
                     .accessibilityElement(children: .contain)
@@ -454,7 +455,7 @@ struct CameraView: View {
                         .reportsControlRegion()
                 }
                 HStack(spacing: 24) {
-                    deskViewfinder
+                    deskViewfinder("deskOpen")
                     if camera.permission != .denied {
                         VStack(spacing: 30) {
                             deskFlipButton
@@ -561,9 +562,11 @@ struct CameraView: View {
         max(60, topBarBottom - bandTop + 10)
     }
 
-    private var deskViewfinder: some View {
+    /// `site` names the layout it sits in, for `CameraPreviewTrace`.
+    private func deskViewfinder(_ site: String) -> some View {
         let shape = RoundedRectangle(cornerRadius: Self.deskFrameRadius, style: .continuous)
-        return CameraPreview(session: camera.session, camera: camera, onShutter: { shutter() }, excludedRegions: controlRegions)
+        return CameraPreview(session: camera.session, camera: camera, onShutter: { shutter() }, excludedRegions: controlRegions,
+                             site: site)
             // Dark under the picture, so the frame reads as a frame while the camera starts.
             .background(Color.black)
             // Full width at 3:4: what the frame shows is the photo.
