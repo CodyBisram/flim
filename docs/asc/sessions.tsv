@@ -685,3 +685,10 @@ Date	App Name	App Apple Identifier	App Version	Device	Platform Version	Source Ty
 2026-12-21	FLIM: Disposable Camera	6786079629	1.7.13	iPhone	iOS 26.6	App Store search	Product page		US	3	332	1
 2026-12-21	FLIM: Disposable Camera	6786079629	1.7.13	iPhone	iOS 27.2	App Store browse	No page		US	8	163	1
 2026-12-21	FLIM: Disposable Camera	6786079629	1.7.13	iPhone	iOS 27.2	App referrer	Product page		US	50	4378	3
+2026-12-22	FLIM: Disposable Camera	6786079629	1.7.15	iPhone	iOS 27.2	App Store search	No page		US	2	718	1
+2026-12-22	FLIM: Disposable Camera	6786079629	1.7.13	iPhone	iOS 27.2	App referrer	Product page		US	36	3943	3
+2026-12-23	FLIM: Disposable Camera	6786079629	1.7.15	iPhone	iOS 27.2	Web referrer	Product page		US	1	55	1
+2026-12-23	FLIM: Disposable Camera	6786079629	1.7.13	iPhone	iOS 27.2	App referrer	Product page		US	4	107	3
+2026-12-23	FLIM: Disposable Camera	6786079629	1.7.15	iPhone	iOS 27.2	App Store search	No page		US	1	17	1
+2026-12-23	FLIM: Disposable Camera	6786079629	1.7.15	iPhone	iOS 27.2	Web referrer	Product page	2026-12-21	US	4	156	1
+2026-12-23	FLIM: Disposable Camera	6786079629	1.7.15	iPhone	iOS 27.2	App referrer	Product page		US	1	81	1
