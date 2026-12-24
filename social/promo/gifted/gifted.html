@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gifted</title>
+<!--
+  "Wrapped for whoever's next": FLIM's Christmas Eve invite, code GIFTED. ?frame=post (1080x1350)
+  or ?frame=story (1080x1920). Rendered by render.mjs.
+
+  The app's Desk language (Flim/Views/Desk.swift, Flim/V2 on main), as in the Founding 100 post:
+  one cream print of Stephen's gifts lying loose on the paper desk, 3:4 window never cropped, the
+  print's border 16/340 and foot 93/340, the date burned into its corner in the segment stamp, the
+  caption in Caslon italic. Two prints lie face down under it: the spots still to fill. A kraft
+  gift tag on red-and-cream twine lies across the print's foot carrying the code; no type touches
+  the photograph.
+-->
+<style>
+@font-face { font-family: 'Caslon'; src: url(fonts/LibreCaslonText-Variable.ttf); font-weight: 400 700; }
+@font-face { font-family: 'Caslon'; src: url(fonts/LibreCaslonText-Italic-Variable.ttf); font-style: italic; font-weight: 400 700; }
+@font-face { font-family: 'Plex Mono'; src: url(fonts/IBMPlexMono-Medium.ttf); font-weight: 500; }
+:root { --desk: #F3E7DC; --print: #FBF6F0; --back: #F7EFE4; --ink: #2A2420; --ink2: #5E534A; --ink3: #6F6256; --rule: #E2D3C4; --gold: #A88C38; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--desk); }
+.frame { position: relative; overflow: hidden; background: var(--desk); }
+.frame > * { position: absolute; }
+/* the desk: the app's tiled grain at a few percent, and a little unevenness in the light */
+.desk { inset: 0; background:
+  radial-gradient(110% 70% at 40% 30%, rgba(255,250,244,.55), transparent 65%),
+  radial-gradient(120% 90% at 90% 100%, rgba(140,100,64,.07), transparent 60%); }
+.desk::after { content: ''; position: absolute; inset: 0; opacity: .7; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .42 0 0 0 0 .34 0 0 0 .14 0'/></filter><rect width='300' height='300' filter='url(%23n)'/></svg>"); }
+
+/* a print: cream card, 3:4 window, deep foot, the desk's two-layer shadow */
+.print { background: var(--print);
+  box-shadow: 0 2px 4px rgba(42,36,32,.14), 0 18px 20px -4px rgba(42,36,32,.16), 0 30px 60px rgba(42,36,32,.08); }
+.print::after { content: ''; position: absolute; inset: 0; opacity: .5; mix-blend-mode: multiply; pointer-events: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='1.2' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .6 0 0 0 0 .52 0 0 0 0 .44 0 0 0 .1 0'/></filter><rect width='220' height='220' filter='url(%23n)'/></svg>"); }
+.window { position: absolute; overflow: hidden; background: #1a130f; }
+.window img { width: 100%; height: 100%; object-fit: cover; display: block;
+  filter: sepia(.16) saturate(1.08) contrast(1.05) brightness(1.02) hue-rotate(-4deg); }
+.window::before { content: ''; position: absolute; inset: 0; z-index: 1; mix-blend-mode: soft-light; opacity: .75;
+  background: radial-gradient(120% 90% at 25% 15%, rgba(255,176,96,.5), rgba(255,140,70,.14) 45%, rgba(40,20,70,.18)); }
+.window::after { content: ''; position: absolute; inset: 0; z-index: 2; mix-blend-mode: multiply;
+  background: radial-gradient(130% 100% at 50% 45%, transparent 55%, rgba(30,14,4,.45)); }
+.stamp { position: absolute; z-index: 3; }
+.caption { position: absolute; font: italic 400 1em 'Caslon'; color: var(--ink); white-space: nowrap; }
+
+.seal { position: absolute; }
+.label { font: 500 15px 'Plex Mono'; letter-spacing: .24em; color: var(--ink3); text-transform: uppercase; white-space: nowrap; }
+.head { font: 400 1em 'Caslon'; color: var(--ink); letter-spacing: -.008em; white-space: nowrap; }
+.code { font: italic 400 1em 'Caslon'; color: var(--ink2); white-space: nowrap; }
+.code b { font: 500 .86em 'Plex Mono'; letter-spacing: .16em; color: var(--ink); font-weight: 500; padding: 0 .1em; }
+.mono { font: 500 18px 'Plex Mono'; letter-spacing: .24em; color: var(--ink2); text-transform: uppercase; white-space: nowrap; }
+  * { font-variant-ligatures: none; font-feature-settings: 'dlig' 0, 'hlig' 0, 'liga' 0, 'clig' 0, 'calt' 0; }
+.glow { position:absolute; inset:0; background: radial-gradient(60% 45% at 42% 36%, rgba(255,214,160,.32), rgba(255,214,160,0) 70%), radial-gradient(120% 90% at 50% 40%, rgba(0,0,0,0) 55%, rgba(90,60,40,.10)); pointer-events:none; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+'use strict';
+const FRAME = new URLSearchParams(location.search).get('frame') || 'post';
+
+// The date stamp: BrandedExport's segment cell, as V2 burns it into a print, in the bright amber.
+const SEG_GLYPHS = {
+  '0': 'a b c d e f', '1': 'b c', '2': 'a b g1 g2 e d', '3': 'a b c d g1 g2', '4': 'f g1 g2 b c',
+  '5': 'a f g1 g2 c d', '6': 'a f g1 g2 e c d', '7': 'a b c', '8': 'a b c d e f g1 g2', '9': 'a b c d f g1 g2',
+  'F': 'a f e g1 g2', 'L': 'f e d', 'I': 'i l', 'M': 'f e h j b c', '/': 'j m', "'": 'i', ' ': '',
+};
+const SEG_ALL = ['a', 'b', 'c', 'd', 'e', 'f', 'g1', 'g2', 'h', 'i', 'j', 'k', 'l', 'm'];
+const SEG_REST = ['a', 'b', 'c', 'd', 'e', 'f', 'g1', 'g2'];
+const CELL_ASPECT = 0.58, CELL_GAP = 0.085;
+const cellWidthEm = ch => ch === "'" ? 0.22 : ch === ' ' ? 0.26 : ch === 'I' ? 0.34 : CELL_ASPECT;
+function segRect(seg, w, h, barInset, stems) {
+  const bw = (1 - barInset * 2) * w, sw = 0.15 * CELL_ASPECT * h;
+  switch (seg) {
+    case 'a': return [barInset * w, 0, bw, .09 * h, 0];
+    case 'd': return [barInset * w, h - .09 * h, bw, .09 * h, 0];
+    case 'f': return [0, stems ? 0 : .13 * h, .15 * w, stems ? .415 * h : .285 * h, 0];
+    case 'b': return [w - .15 * w, stems ? 0 : .13 * h, .15 * w, stems ? .415 * h : .285 * h, 0];
+    case 'e': return stems ? [0, h - .415 * h, .15 * w, .415 * h, 0] : [0, h - .13 * h - .285 * h, .15 * w, .285 * h, 0];
+    case 'c': return stems ? [w - .15 * w, h - .415 * h, .15 * w, .415 * h, 0] : [w - .15 * w, h - .13 * h - .285 * h, .15 * w, .285 * h, 0];
+    case 'g1': return [.19 * w, .455 * h, .195 * w, .09 * h, 0];
+    case 'g2': return [.615 * w, .455 * h, .195 * w, .09 * h, 0];
+    case 'i': return [(w - sw) / 2, stems ? 0 : .13 * h, sw, stems ? .415 * h : .285 * h, 0];
+    case 'l': return stems ? [(w - sw) / 2, h - .415 * h, sw, .415 * h, 0] : [(w - sw) / 2, h - .13 * h - .285 * h, sw, .285 * h, 0];
+    case 'h': return [.24 * w, .1045 * h, .15 * w, .381 * h, -30];
+    case 'j': return [w - .24 * w - .15 * w, .1045 * h, .15 * w, .381 * h, 30];
+    case 'k': return [w - .24 * w - .15 * w, h - .1045 * h - .381 * h, .15 * w, .381 * h, -30];
+    case 'm': return [.24 * w, h - .1045 * h - .381 * h, .15 * w, .381 * h, 30];
+  }
+}
+// `height` is the cell height in px. Returns an <svg> sized to the block, bloom included.
+function segmentSVG(text, height, ink = '#FABD5C') {
+  const h = height;
+  let x = 0, out = '';
+  [...text].forEach((ch, n) => {
+    const w = cellWidthEm(ch) * h;
+    const lit = (SEG_GLYPHS[ch] ?? '').split(' ').filter(Boolean);
+    const rests = /[0-9]/.test(ch), stems = /[A-Z]/.test(ch);
+    const barInset = ch === 'I' ? .30 : .19;
+    for (const sg of SEG_ALL) {
+      const on = lit.includes(sg), resting = rests && SEG_REST.includes(sg);
+      if (!on && !resting) continue;
+      const [rx, ry, rw, rh, rot] = segRect(sg, w, h, barInset, stems);
+      const cx = x + rx + rw / 2, cy = ry + rh / 2;
+      out += `<rect x="${(x + rx).toFixed(2)}" y="${ry.toFixed(2)}" width="${rw.toFixed(2)}" height="${rh.toFixed(2)}" fill="${ink}" opacity="${on ? 1 : .17}"${rot ? ` transform="rotate(${rot} ${cx.toFixed(2)} ${cy.toFixed(2)})"` : ''}/>`;
+    }
+    x += w + (n < text.length - 1 ? CELL_GAP * h : 0);
+  });
+  // CGContext's shadow blur is roughly a CSS drop-shadow blur radius.
+  const glow = `filter:drop-shadow(0 0 ${Math.max(3, h * .05).toFixed(1)}px rgba(250,189,92,.75)) drop-shadow(0 0 ${Math.max(6, h * .1).toFixed(1)}px rgba(250,189,92,.3)) drop-shadow(0 0 ${(h * .14).toFixed(1)}px rgba(0,0,0,.5))`;
+  return `<svg width="${x.toFixed(1)}" height="${h}" viewBox="0 0 ${x.toFixed(2)} ${h}" style="overflow:visible;display:block;${glow}">${out}</svg>`;
+}
+
+
+// a print w wide: border 16/340, foot 93/340, window 3:4
+function print({ x, y, w, rot, photo, caption, date, z, back }) {
+  const b = w * 16 / 340, foot = w * 93 / 340, ww = w - 2 * b, wh = ww * 4 / 3, h = b + wh + foot;
+  if (back) return `<div class="print" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;transform:rotate(${rot}deg);z-index:${z};background:var(--back)"></div>`;
+  const cell = ww * 0.045;
+  return `<div class="print" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;transform:rotate(${rot}deg);z-index:${z}">
+    <div class="window" style="left:${b}px;top:${b}px;width:${ww}px;height:${wh}px"><img src="${photo}" alt="">
+      ${date ? `<div class="stamp" style="right:${ww * .04}px;bottom:${wh * .035}px">${segmentSVG(date, cell)}</div>` : ''}</div>
+    ${caption ? `<div class="caption" style="left:${b + 2}px;top:${b + wh + foot * .3}px;font-size:${w * 17 / 340 * 1.15}px">${caption}</div>` : ''}
+  </div>`;
+}
+
+// A kraft gift tag, w wide, eyelet at the left point, red-and-cream twine running off it.
+function tag(w, code) {
+  const h = w * .52, n = w * .2;           // the clipped corners at the eyelet end
+  const shape = `M ${n} 0 H ${w} V ${h} H ${n} L 0 ${h * .5} Z`;
+  const ex = n * .78, ey = h * .5;
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="overflow:visible;display:block">
+    <defs>
+      <linearGradient id="kraft" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e2c9a4"/><stop offset=".55" stop-color="#d7bb93"/><stop offset="1" stop-color="#cdae84"/></linearGradient>
+      <filter id="fiber" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="2" seed="7"/><feColorMatrix values="0 0 0 0 .42 0 0 0 0 .3 0 0 0 0 .18 0 0 0 .22 0"/><feComposite in2="SourceGraphic" operator="in"/></filter>
+      <filter id="tagshadow" x="-20%" y="-30%" width="140%" height="170%"><feDropShadow dx="0" dy="${w * .012}" stdDeviation="${w * .012}" flood-color="#2A2420" flood-opacity=".18"/><feDropShadow dx="0" dy="${w * .05}" stdDeviation="${w * .05}" flood-color="#2A2420" flood-opacity=".14"/></filter>
+    </defs>
+    <!-- the twine: red-and-cream baker's twine, off the eyelet and loose on the desk below -->
+    ${twine(`M ${ex} ${ey} C ${ex + w * .3} ${ey + h * .45}, ${ex + w * .62} ${ey + h * .3}, ${ex + w * .9} ${ey + h * .62} S ${ex + w * 1.02} ${ey + h * .55}, ${ex + w * 1.1} ${ey + h * .86}`, w * .013)}
+    ${twine(`M ${ex} ${ey} C ${ex + w * .2} ${ey + h * .7}, ${ex + w * .55} ${ey + h * .9}, ${ex + w * .82} ${ey + h * .84} S ${ex + w * .98} ${ey + h * .98}, ${ex + w * .92} ${ey + h * 1.08}`, w * .013)}
+    <g filter="url(#tagshadow)"><path d="${shape}" fill="url(#kraft)"/></g>
+    <path d="${shape}" fill="#000" filter="url(#fiber)" opacity=".9"/>
+    <path d="${shape}" fill="none" stroke="rgba(120,84,48,.25)" stroke-width="1"/>
+    <!-- the eyelet: a paper reinforcement ring, then the hole -->
+    <circle cx="${ex}" cy="${ey}" r="${w * .045}" fill="#efe2cc" stroke="rgba(120,84,48,.3)" stroke-width="1"/>
+    <circle cx="${ex}" cy="${ey}" r="${w * .02}" fill="#3a2c22"/>
+    ${twine(`M ${ex} ${ey} C ${ex - w * .05} ${ey - h * .16}, ${ex - w * .13} ${ey - h * .12}, ${ex - w * .175} ${ey + h * .02}`, w * .013)}
+    <text x="${w * .34}" y="${h * .44}" font-family="Caslon" font-style="italic" font-size="${w * .13}" fill="#2A2420">For you.</text>
+    <line x1="${w * .34}" y1="${h * .58}" x2="${w * .9}" y2="${h * .58}" stroke="rgba(42,36,32,.28)" stroke-width="1"/>
+    <text x="${w * .34}" y="${h * .8}" font-family="Plex Mono" font-weight="500" font-size="${w * .085}" letter-spacing="${w * .085 * .22}" fill="#2A2420">${code}</text>
+  </svg>`;
+}
+
+// baker's twine: a red ply with a cream ply twisting round it, with a whisper of shadow under
+function twine(d, t) {
+  return `<g fill="none" stroke-linecap="round">
+    <path d="${d}" stroke="rgba(42,36,32,.16)" stroke-width="${t * 1.5}" transform="translate(0 ${t * .9})"/>
+    <path d="${d}" stroke="#94262f" stroke-width="${t}"/>
+    <path d="${d}" stroke="#f2e6d8" stroke-width="${t * .8}" stroke-linecap="butt" stroke-dasharray="${t * 1.15} ${t * .85}"/>
+    <path d="${d}" stroke="rgba(60,20,20,.18)" stroke-width="${t * .8}" stroke-linecap="butt" stroke-dasharray="${t * .18} ${t * 1.82}" stroke-dashoffset="${-t * 1.0}"/>
+    <path d="${d}" stroke="rgba(255,255,255,.18)" stroke-width="${t * .3}" transform="translate(0 ${-t * .2})"/>
+  </g>`;
+}
+
+// ---------- the two frames ----------
+// Post: every word inside the central 1080x1080 (y 135 to 1215) for the profile grid's crop.
+const C = FRAME === 'post'
+  ? { w: 1080, h: 1350, label: 150, printW: 432, printX: 244, printY: 196, tagW: 250, tagX: 586, tagY: 742, tagRot: -9,
+      headTop: 994, headSize: 52, monoTop: 1074, codeTop: 1120, codeSize: 27, left: 148 }
+  : { w: 1080, h: 1920, label: 268, printW: 640, printX: 186, printY: 330, tagW: 320, tagX: 628, tagY: 1108, tagRot: -9,
+      headTop: 1480, headSize: 62, monoTop: 1574, codeTop: 1630, codeSize: 32, left: 140 };
+
+const pw = C.printW;
+document.getElementById('root').innerHTML = `<div class="frame" style="width:${C.w}px;height:${C.h}px">
+  <div class="desk"></div><div class="glow"></div>
+  <div class="label" style="left:${C.left}px;top:${C.label}px">FLIM · Chris&zwnj;tmas Eve</div>
+  ${print({ x: C.printX + pw * .3, y: C.printY - pw * .03, w: pw * .94, rot: 5, z: 1, back: true })}
+  ${print({ x: C.printX - pw * .16, y: C.printY + pw * .06, w: pw * .92, rot: -5.5, z: 2, back: true })}
+  ${print({ x: C.printX, y: C.printY, w: pw, rot: -1.4, z: 3, photo: 'photos/gifts-warm.jpg', caption: 'wrapped and waiting', date: "12 24 '26" })}
+  <div style="left:${C.tagX}px;top:${C.tagY}px;z-index:4;transform:rotate(${C.tagRot}deg)">${tag(C.tagW, 'GIFTED')}</div>
+  <div class="head" style="left:${C.left}px;top:${C.headTop}px;font-size:${C.headSize}px">Wrapped for whoever’s next.</div>
+  <div class="mono" style="left:${C.left}px;top:${C.monoTop}px">Invite only · FLIM</div>
+  <div class="code" style="left:${C.left}px;top:${C.codeTop}px;font-size:${C.codeSize}px">Use code <b>GIFTED</b> to get in, through Chris&zwnj;tmas Day.</div>
+</div>`;
+
+(async () => {
+  await document.fonts.ready;
+  await Promise.all([...document.images].map(i => i.decode().catch(() => {})));
+  window.ready = true;
+})();
+</script>
+</body>
+</html>
