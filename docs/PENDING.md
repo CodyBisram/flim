@@ -14,9 +14,8 @@ Rewritten 2026-12-18, the day 1.7.13 (build 513) went live.
 
 - **owner, Mon 2026-12-21:** switch the App Store promotional text back to the standing line in
   `docs/APP_STORE.md`. The JOINUS line stops being true at the end of Sunday Dec 20 ET.
-- **owner:** revoke the older Supabase personal access tokens in the dashboard (the one from the
-  1.7 release day was due to go after that release). The current one was pasted into a session
-  on 2026-12-18; rotate it when convenient.
+- **owner:** the Supabase access token was replaced 2026-12-27, and the new one was pasted into a
+  session. Rotate it when convenient, and revoke any older ones still in the dashboard.
 - **owner, decision:** the photo pager's share button. You asked for it to go and for "Save to
   camera roll" in the three-dots menu instead. Two facts held it: the feed's "Save to Camera
   Roll" opens the share sheet rather than saving, and removing the button leaves the share
@@ -32,19 +31,8 @@ Rewritten 2026-12-18, the day 1.7.13 (build 513) went live.
 2. Have a second account send you a friend request, then open their page: it reads "Add back",
    not "Add friend", on the first look after a fresh launch.
 
-## 1.7.14, built, not pushed
+## On device, from 1.7.15
 
-- **Darkroom "Bringing in older shots" could spin forever.** A failed read during the library
-  backfill (or the newest-page read) now leaves the row reading "Couldn't bring in older
-  shots." with Try again, and the connection coming back retries on its own.
-- **The photo viewer when the shot you are on is deleted elsewhere.** If its neighbour slid
-  into the same place, the viewer did not treat it as a new photo: the old zoom stayed on, and
-  the Darkroom kept the deleted shot as the one being viewed. Now it resets like a swipe.
-- **Two Darkroom syncs could run side by side** after an account switch mid-sync. Fixed.
-- Swept for state-ordering and stale-account writes: the photo viewer, the roll reveal and the
-  Darkroom's change handlers, and every observable service with awaits. Nothing else found.
-
-On device:
 1. Darkroom with a long library, airplane mode on during the first open after install (or
    after signing in): the bottom row reads "Couldn't bring in older shots." with Try again,
    not a spinner. Turn the network back on: it carries on by itself.

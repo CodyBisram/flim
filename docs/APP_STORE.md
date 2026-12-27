@@ -158,6 +158,13 @@ without either word appearing here.
 Two rules if this is edited again: never repeat a word across name, subtitle and keywords, and do
 not add plurals of words already present. Apple handles both.
 
+## What's New (version 1.7.15), build 517, live 2026-12-21
+
+Shipped with the 1.7.14 text below, unchanged. Build 517 is 1.7.14 plus the freeze detector
+(26adfeb): every crash, hang and freeze report now carries the app's recent events. ASC version
+1.7.14 was never released on its own; 1.7.15 replaced it in review. Approved and live
+2026-12-21 16:43Z. Gate: `update app_release_gate set latest_version = '1.7.15';`
+
 ## What's New (version 1.7.14), build 516, approved 2026-12-20
 
 > **PASTE ONLY THE INDENTED BLOCK BELOW.** Everything under "Ship notes" is internal.
