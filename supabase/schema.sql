@@ -6672,7 +6672,9 @@ GRANT EXECUTE ON FUNCTION public.invite_tree() TO authenticated;
 --    have emptied the table. Only INSERT (own row, by policy) is a thing a client needs.
 ALTER TABLE public.crash_diagnostics DROP CONSTRAINT IF EXISTS crash_diagnostics_kind_check;
 ALTER TABLE public.crash_diagnostics ADD CONSTRAINT crash_diagnostics_kind_check
-    CHECK (kind = ANY (ARRAY['crash', 'hang', 'cpuException', 'breadcrumb']));
+    -- 'freeze' came with 2026-12-20_crash_recent_events.sql; listed here too so this file can be
+    -- re-applied to a database that already holds freeze rows.
+    CHECK (kind = ANY (ARRAY['crash', 'hang', 'cpuException', 'breadcrumb', 'freeze']));
 REVOKE SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON public.crash_diagnostics FROM anon, authenticated;
 GRANT INSERT ON public.crash_diagnostics TO anon, authenticated;
 
@@ -19263,3 +19265,68 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.decline_friend_request(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.decline_friend_request(uuid) TO authenticated;
+
+-- Folded in from supabase/migrations/2026-12-20_permanent_blocks.sql (applied 2026-12-20).
+-- Permanent blocks: a block the owner sets that neither person can undo from the app.
+--
+-- A block row is otherwise the blocker's to delete ("blocks: delete own"). A permanent one is
+-- refused at delete time with an error rather than filtered out by the policy, so the app's
+-- Unblock sees the failure and puts the block back on screen instead of showing an unblock that
+-- did not happen. Only the app's own roles are refused: deleting the account still cascades its
+-- blocks away (referential actions run as the table owner), and the owner can still remove one
+-- from the database.
+--
+-- The app cannot make a block permanent: a permanent flag on an insert from the app is cleared.
+-- There is no update policy on blocks, so it cannot be changed afterwards either.
+
+alter table public.blocks add column if not exists permanent boolean not null default false;
+
+create or replace function public.blocks_guard_permanent()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+    if current_user in ('authenticated', 'anon') then
+        if tg_op = 'INSERT' then
+            new.permanent := false;
+            return new;
+        elsif tg_op = 'DELETE' and old.permanent then
+            raise exception 'This block cannot be removed' using errcode = '42501';
+        end if;
+    end if;
+    return coalesce(new, old);
+end;
+$$;
+
+drop trigger if exists blocks_guard_permanent_trigger on public.blocks;
+create trigger blocks_guard_permanent_trigger
+    before insert or delete on public.blocks
+    for each row execute function public.blocks_guard_permanent();
+
+-- Folded in from supabase/migrations/2026-12-20_crash_recent_events.sql (applied 2026-12-20).
+-- 1.7.15 diagnostics: what the app did just before a crash, hang or freeze, and freezes as their
+-- own kind.
+--
+-- recent_events: the app's recent-events log (EventTrail) around the moment, as
+-- [{"at": "<ISO 8601>", "e": "open post"}, ...]. Screen names and states only. Capped in size so
+-- an insert from a client cannot store an arbitrarily large blob.
+--
+-- kind 'freeze': the app's own freeze detector (FreezeWatch), a main thread that stopped
+-- answering for two seconds or more, or one the app was closed in.
+--
+-- Has to be applied BEFORE a build that sends recent_events reaches anyone: until then such an
+-- insert fails and stays pending on the phone (it is retried on later launches).
+
+alter table public.crash_diagnostics add column if not exists recent_events jsonb;
+
+alter table public.crash_diagnostics drop constraint if exists crash_diagnostics_recent_events_size;
+alter table public.crash_diagnostics add constraint crash_diagnostics_recent_events_size
+    check (recent_events is null or (jsonb_typeof(recent_events) = 'array' and pg_column_size(recent_events) <= 65536));
+
+-- Inserts are granted column by column.
+grant insert (recent_events) on public.crash_diagnostics to anon, authenticated;
+
+alter table public.crash_diagnostics drop constraint if exists crash_diagnostics_kind_check;
+alter table public.crash_diagnostics add constraint crash_diagnostics_kind_check
+    check (kind = any (array['crash', 'hang', 'cpuException', 'breadcrumb', 'freeze']));
