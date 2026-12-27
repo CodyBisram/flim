@@ -137,6 +137,7 @@ const CAMPAIGNS: Record<string, Resolver> = {
   "spotlight-weekly-preview": spotlightWeeklyPreview,
   "spotlight-last-call": spotlightLastCallCohort,
   "thanksgiving": thanksgivingCohort,
+  "christmas-eve": christmasEveCohort,
 };
 
 /// The claim ledger's key for a campaign, when it is not the campaign's own name. A recurring
@@ -307,6 +308,23 @@ async function thanksgivingCohort(): Promise<Recipient[]> {
   return ((data ?? []) as { id: string; username: string }[])
     .filter((u) => u.username !== "applereview")
     .map((u) => ({ userId: u.id, title: THANKSGIVING_TITLE, body: THANKSGIVING_BODY, route: { t: "camera" } }));
+}
+
+// ------------------------------------------------------------
+// christmas-eve (2026-12-24, 18:00 ET, the owner's copy): a roll started tonight develops 12 hours
+// later, Christmas morning. Same cohort as thanksgiving: everyone reachable, the owner included,
+// App Review left out. The tap opens the Rolls tab, where a roll is started.
+
+const CHRISTMAS_EVE_TITLE = "One more thing to open tomorrow \u{1F381}";
+const CHRISTMAS_EVE_BODY = "Start a roll tonight. Everything you all shoot develops Christmas morning.";
+
+async function christmasEveCohort(): Promise<Recipient[]> {
+  const reachable = await reachableUsers();
+  const { data, error } = await supabase.from("users").select("id, username").in("id", reachable);
+  if (error) throw new Error(`users read failed: ${error.message}`);
+  return ((data ?? []) as { id: string; username: string }[])
+    .filter((u) => u.username !== "applereview")
+    .map((u) => ({ userId: u.id, title: CHRISTMAS_EVE_TITLE, body: CHRISTMAS_EVE_BODY, route: { t: "rolls" } }));
 }
 
 /// Everyone reachable who has never taken a single photograph.
