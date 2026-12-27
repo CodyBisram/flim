@@ -89,11 +89,13 @@ trend.
 
 `docs/NUMBERS.md` gets one row a day: accounts, new accounts, openers (and the trailing week
 average), shooters, photos, posts, reactions, comments, follows, rolls created, reveals watched,
-invites redeemed, Founding 100 left, database MB, storage GB. The alert conditions (a capture
-still missing renditions an hour later, a developed roll nobody was told about, a push that gave
-up, a cron failure, a non-200 edge response, a crash row, an open report) are in
-`scripts/nightly_numbers.sh`; they land as an `ops_alerts` row, and the social push turns that
-into a push to the owner within two minutes. A quiet day raises nothing. To run it by hand:
+invites redeemed, Founding 100 left, database MB, storage GB. The alert conditions (a developed
+roll nobody was told about, a push that gave up, a cron failure, a non-200 edge response, a crash
+row, an open report) are in `scripts/nightly_numbers.sh`; they land as an `ops_alerts` row, and
+the social push turns that into a push to the owner within two minutes. A quiet day raises
+nothing. Missing renditions are alerted by the repair step that runs after it
+(`scripts/repair_renditions.py`), and only for photos it could not fix or for 10 or more in one
+night; a few fixed cleanly stay in the run log. To run it by hand:
 
 ```
 FLIM_SERVICE_KEY=... bash scripts/nightly_numbers.sh

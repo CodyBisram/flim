@@ -5,13 +5,14 @@
 # docs/NUMBERS.md (idempotent: a day already there is rewritten, not duplicated), and prints a
 # verdict line. Regressions, meaning something broken rather than something quiet, are raised as
 # an ops_alerts row, which the social push turns into a push to the owner within minutes:
-#   - a capture from the last day is still missing renditions an hour later
 #   - a roll developed over an hour ago and nobody has been told
 #   - a push gave up after three tries
 #   - a cron run failed, or an edge function answered non-200
 #   - a crash or hang row landed
 #   - a report the owner was never pushed about
-# Openers dropping is not an alert; that is what the trend line is for.
+# Openers dropping is not an alert; that is what the trend line is for. Captures missing their
+# renditions are not raised here: the repair step runs after this and alerts on what it could
+# not fix (scripts/repair_renditions.py), so the push no longer reports a problem already solved.
 set -euo pipefail
 [ -z "${FLIM_SERVICE_KEY:-}" ] && source ~/.claude/flim-r2-watch.env
 BASE="https://wxvwamwrjlrvqmuaafjv.supabase.co/rest/v1"
@@ -51,7 +52,6 @@ if old_header_i is not None and lines[old_header_i] != header_line:
 lines.append(row)
 path.write_text("".join(lines))
 problems = []
-if d["photos_missing_renditions_24h"]: problems.append(f"{d['photos_missing_renditions_24h']} of {d['photos_24h']} captures missing renditions")
 if d["develop_pushes_unsent_over_1h"]: problems.append(f"{d['develop_pushes_unsent_over_1h']} developed roll(s) with no push after an hour")
 if d["push_deliveries_failed_terminal_24h"]: problems.append(f"{d['push_deliveries_failed_terminal_24h']} push(es) gave up after 3 tries")
 if d["cron_failures_24h"]: problems.append(f"{d['cron_failures_24h']} cron failure(s)")
