@@ -91,7 +91,7 @@ trend.
 average), shooters, photos, posts, reactions, comments, follows, rolls created, reveals watched,
 invites redeemed, Founding 100 left, database MB, storage GB. The alert conditions (a developed
 roll nobody was told about, a push that gave up, a cron failure, a non-200 edge response, a crash
-row, an open report) are in `scripts/nightly_numbers.sh`; they land as an `ops_alerts` row, and
+row, a freeze the app reported, an open report) are in `scripts/nightly_numbers.sh`; they land as an `ops_alerts` row, and
 the social push turns that into a push to the owner within two minutes. A quiet day raises
 nothing. Missing renditions are alerted by the repair step that runs after it
 (`scripts/repair_renditions.py`), and only for photos it could not fix or for 10 or more in one

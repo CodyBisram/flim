@@ -8,7 +8,7 @@
 #   - a roll developed over an hour ago and nobody has been told
 #   - a push gave up after three tries
 #   - a cron run failed, or an edge function answered non-200
-#   - a crash or hang row landed
+#   - a crash or hang row landed, or the app's own freeze detector reported a freeze
 #   - a report the owner was never pushed about
 # Openers dropping is not an alert; that is what the trend line is for. Captures missing their
 # renditions are not raised here: the repair step runs after this and alerts on what it could
@@ -19,7 +19,12 @@ BASE="https://wxvwamwrjlrvqmuaafjv.supabase.co/rest/v1"
 AUTH=(-H "apikey: $FLIM_SERVICE_KEY" -H "Authorization: Bearer $FLIM_SERVICE_KEY" -H "Content-Type: application/json")
 
 J=$(curl -sf "${AUTH[@]}" -X POST "$BASE/rpc/nightly_numbers")
-ALERT=$(python3 - "$J" "${NUMBERS_FILE:-docs/NUMBERS.md}" <<'PY'
+# Freezes from the app's own detector (FreezeWatch, 1.7.15). nightly_numbers() counts only crash and
+# hang rows, so three nine-second freezes on 2026-12-23 and 25 raised nothing. Counted here; a count
+# that cannot be read says so in the alert rather than passing for zero, and never costs the line.
+SINCE=$(python3 -c 'import datetime as d; print((d.datetime.now(d.timezone.utc)-d.timedelta(hours=24)).strftime("%Y-%m-%dT%H:%M:%SZ"))')
+FREEZES=$(curl -sf --max-time 30 "${AUTH[@]}" "$BASE/crash_diagnostics?select=user_id&kind=eq.freeze&created_at=gte.$SINCE" || echo unreadable)
+ALERT=$(python3 - "$J" "${NUMBERS_FILE:-docs/NUMBERS.md}" "$FREEZES" <<'PY'
 import json, sys, pathlib
 d = json.loads(sys.argv[1]); path = pathlib.Path(sys.argv[2])
 cols = ["day","accounts","new_accounts","openers","openers_7d_avg","shooters","photos","posts",
@@ -57,6 +62,12 @@ if d["push_deliveries_failed_terminal_24h"]: problems.append(f"{d['push_deliveri
 if d["cron_failures_24h"]: problems.append(f"{d['cron_failures_24h']} cron failure(s)")
 if d["edge_non_200_24h"]: problems.append(f"{d['edge_non_200_24h']} non-200 edge response(s)")
 if d["crash_rows_24h"]: problems.append(f"{d['crash_rows_24h']} crash/hang row(s)")
+try:
+    freezes = json.loads(sys.argv[3])
+    people = len({f["user_id"] for f in freezes})
+    if freezes: problems.append(f"{len(freezes)} app freeze(s) from {people} account(s)")
+except (ValueError, TypeError, KeyError):
+    problems.append("the freeze count could not be read")
 if d["reports_unnotified"]: problems.append(f"{d['reports_unnotified']} report(s) the owner has not been told about")
 summary = (f"{d['day']}: {d['openers']} opened (7d avg {d['openers_7d_avg']}), {d['shooters']} shot "
            f"{d['photos']} photos, {d['posts']} posts, {d['new_accounts']} new accounts")
