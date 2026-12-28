@@ -61,15 +61,15 @@ struct DiscoverRankingTests {
         UserProfile(id: UUID(), username: name, avatarPath: nil, bio: nil, displayName: nil, coverPath: nil, createdAt: .now, hiddenFromDiscovery: false, signupOrdinal: nil)
     }
 
-    @Test("shows only under three follows, and only with someone to show")
+    @Test("shows only under six follows, and only with someone to show")
     func rule() {
         #expect(PeopleYouKnowRow.shouldShow(followingCount: 0, candidates: 1))
-        #expect(PeopleYouKnowRow.shouldShow(followingCount: 2, candidates: 3))
-        #expect(!PeopleYouKnowRow.shouldShow(followingCount: 3, candidates: 3))
+        #expect(PeopleYouKnowRow.shouldShow(followingCount: 5, candidates: 3))
+        #expect(!PeopleYouKnowRow.shouldShow(followingCount: 6, candidates: 3))
         #expect(!PeopleYouKnowRow.shouldShow(followingCount: 1, candidates: 0))
     }
 
-    @Test("picks three across the sections that carry a reason, never New on FLIM")
+    @Test("picks across the sections that carry a reason, never New on FLIM")
     func picks() {
         let a = profile("a"), b = profile("b"), c = profile("c"), d = profile("d"), n = profile("n")
         let sections = [
@@ -78,8 +78,21 @@ struct DiscoverRankingTests {
             FeedService.DiscoverSection(title: "In your rolls", profiles: [b, c, d]),
         ]
         let picked = PeopleYouKnowRow.pick(sections)
-        #expect(picked.map(\.profile.id) == [a.id, b.id, c.id])
-        #expect(picked.map(\.reason) == ["Follows you", "Follows you", "In your rolls"])
+        #expect(picked.map(\.profile.id) == [a.id, b.id, c.id, d.id])
+        #expect(picked.map(\.reason) == ["Follows you", "Follows you", "In your rolls", "In your rolls"])
         #expect(!picked.contains { $0.profile.id == n.id })
+    }
+
+    @Test("following someone brings the next person up, three at a time")
+    func refills() {
+        let all = (0..<12).map { profile("p\($0)") }
+        let pool = PeopleYouKnowRow.pick([FeedService.DiscoverSection(title: "Follows you", profiles: all)])
+        var followed: Set<UUID> = []
+        #expect(PeopleYouKnowRow.shown(pool) { followed.contains($0) }.map(\.profile.id) == all.prefix(3).map(\.id))
+        followed.insert(all[1].id)
+        #expect(PeopleYouKnowRow.shown(pool) { followed.contains($0) }.map(\.profile.id) == [all[0].id, all[2].id, all[3].id])
+        // Still three on screen for someone one short of the threshold who started from nobody.
+        followed = Set(all.prefix(PeopleYouKnowRow.followThreshold - 1).map(\.id))
+        #expect(PeopleYouKnowRow.shown(pool) { followed.contains($0) }.count == 3)
     }
 }

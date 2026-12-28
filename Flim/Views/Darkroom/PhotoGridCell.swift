@@ -411,14 +411,18 @@ struct CachedImage<Content: View, Placeholder: View>: View {
                 content(Image(uiImage: uiImage)).opacity(shown ? 1 : 0)
             } else if failed {
                 // Graceful failure instead of shimmering forever, tap to retry.
-                Rectangle().fill((AppInfo.is17 ? FlimTheme.well : Color.white.opacity(0.04)))
-                    .overlay {
-                        Image(systemName: "arrow.clockwise")
-                            .font(.system(size: 15, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.5))
-                    }
-                    .contentShape(Rectangle())
-                    .onTapGesture { Task { await retry() } }
+                Button { Task { await retry() } } label: {
+                    Rectangle().fill((AppInfo.is17 ? FlimTheme.well : Color.white.opacity(0.04)))
+                        .overlay {
+                            Image(systemName: "arrow.clockwise")
+                                .font(.system(size: 15, weight: .medium))
+                                // The desk's own ink: white at half strength vanished on Paper.
+                                .foregroundStyle(AppInfo.is17 ? FlimTheme.textSecondary : .white.opacity(0.5))
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Photo didn't load. Retry")
             } else {
                 placeholder()
             }

@@ -1823,7 +1823,7 @@ Text("Darkroom")
                 .padding(.top, 10)
                 // A friend's-link arrival follows exactly one person, and this is the one
                 // screen they read on day one; Find friends otherwise lives behind the fourth
-                // tab. Same under-three-follows rule as the feed's People you know row
+                // tab. Same few-follows rule as the feed's People you know row
                 // (engineering audit, 2026-09-19).
                 if feed.followingIds.count < PeopleYouKnowRow.followThreshold {
                     Button {

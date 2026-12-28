@@ -7,8 +7,12 @@ import SwiftUI
 /// three accounts, and posts have been readable by followers since the 13th, so their feed is
 /// one or two people's days. This is not a strangers rail: it draws from the same signals as
 /// Find friends (follows you, in your rolls, invited you, invited by the same person, friends of
-/// friends), never from "newest accounts", and it disappears the moment you follow three
-/// people. The rule that decides whether it shows is `shouldShow`, pure and tested.
+/// friends), never from "newest accounts", and it disappears once you follow six people. The
+/// rule that decides whether it shows is `shouldShow`, pure and tested.
+///
+/// Six, not the original three (2026-12-27): of accounts over a month old that had taken a photo,
+/// 37 of the 42 with six or more friends had opened FLIM in the last two weeks, against 8 of the
+/// 24 with fewer, and everyone who joined that month had one to three. It left just as it was needed.
 struct PeopleYouKnowRow: View {
     @Environment(\.flimAccent) private var accent
     @Environment(AuthService.self) private var auth
@@ -24,17 +28,20 @@ struct PeopleYouKnowRow: View {
     /// faded the row in again.
     @MainActor private static var picked: [UUID: [(profile: UserProfile, reason: String)]] = [:]
 
-    static let followThreshold = 3
+    static let followThreshold = 6
     static let shownCount = 3
+    /// How many are fetched for the launch, so following one brings the next person up without
+    /// another read: enough to keep three on screen all the way to the threshold.
+    static let poolCount = followThreshold - 1 + shownCount
 
     /// Show only for a thin feed, and only with people who carry a reason.
     static func shouldShow(followingCount: Int, candidates: Int) -> Bool {
         followingCount < followThreshold && candidates > 0
     }
 
-    /// The first `shownCount` people across the sections that say why, skipping "New on FLIM":
+    /// The first `limit` people across the sections that say why, skipping "New on FLIM":
     /// a newcomer with no signal is not someone you know.
-    static func pick(_ sections: [FeedService.DiscoverSection], limit: Int = shownCount) -> [(profile: UserProfile, reason: String)] {
+    static func pick(_ sections: [FeedService.DiscoverSection], limit: Int = poolCount) -> [(profile: UserProfile, reason: String)] {
         var out: [(profile: UserProfile, reason: String)] = []
         for section in sections where section.title != DiscoverRanking.newOnFlimTitle {
             for profile in section.profiles where !out.contains(where: { $0.profile.id == profile.id }) {
@@ -45,11 +52,16 @@ struct PeopleYouKnowRow: View {
         return out
     }
 
-    /// `people` minus anyone the viewer has since followed, including from this row's own Follow
-    /// button: the per-launch `picked` cache is not invalidated by a follow, so without this a
-    /// just-followed person stayed listed until the next cold launch.
+    /// The next `shownCount` of the pool, minus anyone the viewer has since followed, including
+    /// from this row's own Follow button: the per-launch `picked` cache is not invalidated by a
+    /// follow, so without this a just-followed person stayed listed until the next cold launch.
+    static func shown(_ pool: [(profile: UserProfile, reason: String)],
+                      isFollowing: (UUID) -> Bool) -> [(profile: UserProfile, reason: String)] {
+        Array(pool.filter { !isFollowing($0.profile.id) }.prefix(shownCount))
+    }
+
     private var visiblePeople: [(profile: UserProfile, reason: String)] {
-        people.filter { !feed.isFollowing($0.profile.id) }
+        Self.shown(people) { feed.isFollowing($0) }
     }
 
     private var visible: Bool {

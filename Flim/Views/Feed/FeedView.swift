@@ -928,7 +928,7 @@ struct FeedView: View {
                         InviteReminderLine(userId: reminder.userId, headline: reminder.headline, detail: reminder.detail,
                                            onSheetClosed: { Task { await refreshInviteQuota() } })
                     }
-                    // A thin feed (under three follows) gets three people it knows, with the
+                    // A thin feed (under six follows) gets three people it knows, with the
                     // reason, at the top; it goes away by itself once the feed has people in it.
                     if !followsNobody {
                         PeopleYouKnowRow { showDiscover = true }

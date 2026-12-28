@@ -623,8 +623,11 @@ struct CameraView: View {
                             .reportsControlRegion()
                             .transition(.opacity.combined(with: .move(edge: .bottom)))
                     }
-                    DeskZoomDial(camera: camera, presets: zoomPresets, label: zoomLabel)
-                        .reportsControlRegion()
+                    // Nothing to zoom with no camera: refused, or taken by a call or another app.
+                    if camera.permission != .denied, !camera.isInterrupted {
+                        DeskZoomDial(camera: camera, presets: zoomPresets, label: zoomLabel)
+                            .reportsControlRegion()
+                    }
                 }
                 .padding(.bottom, 12)
             }
