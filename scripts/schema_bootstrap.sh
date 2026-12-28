@@ -55,6 +55,16 @@ apply() {
 }
 apply first
 apply second
+# Scenario tests that hold on the schema as it stands. Each raises if any of its checks is not true.
+for t in supabase/tests/*.test.sql supabase/migrations/2026-11-24_1711_decline_friend_request.test.sql; do
+  echo "== scenario $(basename "$t" .test.sql)"
+  if out=$(docker exec -i -e PGPASSWORD=postgres "$NAME" psql -U postgres -h localhost -d postgres -v ON_ERROR_STOP=1 -q -f - < "$t" 2>&1); then
+    echo "   ok"
+  else
+    echo "   FAILED"; echo "$out" | grep -A3 ERROR | sed 's/^/   /'
+    exit 1
+  fi
+done
 echo "== objects"
 docker exec -e PGPASSWORD=postgres "$NAME" psql -U postgres -h localhost -d postgres -tAc "select 'tables ' || count(*) from pg_tables where schemaname = 'public' union all select 'functions ' || count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' union all select 'policies ' || count(*) from pg_policies where schemaname = 'public' union all select 'triggers ' || count(*) from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and not t.tgisinternal" | sed 's/^/   /'
 # Not `[[ ]] && echo` as the last line: without --keep that test is false, and a false last

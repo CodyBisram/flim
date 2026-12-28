@@ -1,5 +1,6 @@
 -- Scenario test for 01_month_boxes.sql, 03_review_fixes.sql, then 02_mutual_friends.sql, in that order on a
--- staging copy (scripts/schema_bootstrap.sh --keep). One transaction, rolled back: nothing
+-- staging copy from BEFORE 1.7 (schema.sql has had all three steps since, so its step 1 check is
+-- false there; supabase/tests/post_privacy.test.sql is the current one). One transaction, rolled back: nothing
 -- persists. Every row of the final result should read ok = true.
 --   psql postgresql://postgres:postgres@localhost:54329/postgres -v ON_ERROR_STOP=1 \
 --     -f supabase/release-1.7/release.test.sql
@@ -108,4 +109,12 @@ INSERT INTO results SELECT 'step 2: authors still see their own',
   public.can_see_posts_of('00000000-0000-0000-0000-00000000a001','00000000-0000-0000-0000-00000000a001');
 
 SELECT step, ok FROM results ORDER BY ok, step;
+
+-- A false or missing result fails the run (psql exits non-zero with ON_ERROR_STOP), so it cannot
+-- pass by nobody reading the rows above.
+DO $$ DECLARE bad TEXT; BEGIN
+  IF NOT EXISTS (SELECT 1 FROM results) THEN RAISE EXCEPTION 'no results were recorded'; END IF;
+  SELECT string_agg(step, '; ') INTO bad FROM results WHERE ok IS NOT TRUE;
+  IF bad IS NOT NULL THEN RAISE EXCEPTION 'scenario failed: %', bad; END IF;
+END $$;
 ROLLBACK;

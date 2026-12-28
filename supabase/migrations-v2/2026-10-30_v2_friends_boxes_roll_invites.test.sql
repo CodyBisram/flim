@@ -53,4 +53,12 @@ INSERT INTO results SELECT 'stranger cannot write a box for B',
   (SELECT COUNT(*) = 0 FROM public.month_boxes WHERE user_id = '00000000-0000-0000-0000-00000000b002');
 RESET ROLE;
 SELECT json_agg(r) FROM results r;
+
+-- A false or missing result fails the run (psql exits non-zero with ON_ERROR_STOP), so it cannot
+-- pass by nobody reading the rows above.
+DO $$ DECLARE bad TEXT; BEGIN
+  IF NOT EXISTS (SELECT 1 FROM results) THEN RAISE EXCEPTION 'no results were recorded'; END IF;
+  SELECT string_agg(step, '; ') INTO bad FROM results WHERE ok IS NOT TRUE;
+  IF bad IS NOT NULL THEN RAISE EXCEPTION 'scenario failed: %', bad; END IF;
+END $$;
 ROLLBACK;

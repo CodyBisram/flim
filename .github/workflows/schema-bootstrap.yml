@@ -8,12 +8,16 @@ on:
     branches: [main]
     paths:
       - supabase/schema.sql
+      - supabase/tests/**
+      - supabase/migrations/2026-11-24_1711_decline_friend_request.test.sql
       - supabase/bootstrap/**
       - scripts/schema_bootstrap.sh
       - .github/workflows/schema-bootstrap.yml
   pull_request:
     paths:
       - supabase/schema.sql
+      - supabase/tests/**
+      - supabase/migrations/2026-11-24_1711_decline_friend_request.test.sql
       - supabase/bootstrap/**
       - scripts/schema_bootstrap.sh
   workflow_dispatch:

@@ -68,4 +68,12 @@ RESET ROLE;
 
 SELECT step, ok FROM results;
 SELECT count(*) FILTER (WHERE ok) AS passed, count(*) AS total FROM results;
+
+-- A false or missing result fails the run (psql exits non-zero with ON_ERROR_STOP), so it cannot
+-- pass by nobody reading the rows above.
+DO $$ DECLARE bad TEXT; BEGIN
+  IF NOT EXISTS (SELECT 1 FROM results) THEN RAISE EXCEPTION 'no results were recorded'; END IF;
+  SELECT string_agg(step, '; ') INTO bad FROM results WHERE ok IS NOT TRUE;
+  IF bad IS NOT NULL THEN RAISE EXCEPTION 'scenario failed: %', bad; END IF;
+END $$;
 ROLLBACK;
