@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Flim
 
@@ -120,5 +121,48 @@ final class CaptureCallbackOutcomeTests: XCTestCase {
     func testUnknownGenerationFailsOpen() {
         XCTAssertEqual(CameraViewModel.captureCallbackOutcome(expectedGeneration: nil, currentGeneration: 5, hasData: true),
                        .init(deliversPhoto: true, ownsCaptureUI: true))
+    }
+}
+
+/// The keyboard on a sheet over the camera must not turn the camera into the open Duo's layout:
+/// that swaps the viewfinder for a new one behind the sheet, and building it froze the app for
+/// nine seconds while people captioned a post (1.7.15 freeze reports, 2026-12-23 and 12-25).
+@MainActor
+final class CameraKeyboardLayoutTests: XCTestCase {
+    func testAKeyboardOverTheCameraNeverRebuildsTheViewfinder() async throws {
+        let start = Date()
+        let auth = AuthService()
+        let root = CameraView()
+            .environment(auth)
+            .environment(PhotoService())
+            .environment(RollService())
+            .environment(NotificationService())
+            .environment(NetworkMonitor())
+        let host = UIHostingController(rootView: root)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        // A 13 Pro, the size of one of the phones that froze.
+        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .milliseconds(600))
+        XCTAssertEqual(builds(since: start), ["camera view build desk"], "the phone's viewfinder, once")
+
+        // What a keyboard leaves of a 390pt wide phone: less height than width. The side inset is
+        // the Duo simulator's own column, taken back out so the space is a phone's.
+        let side = host.view.safeAreaInsets.right
+        host.additionalSafeAreaInsets = UIEdgeInsets(top: 47, left: 0, bottom: 420, right: -side)
+        try await Task.sleep(for: .milliseconds(600))
+        let left = host.view.bounds.inset(by: host.view.safeAreaInsets)
+        XCTAssertGreaterThan(left.width, left.height, "the test no longer makes the space it is about")
+        host.additionalSafeAreaInsets = UIEdgeInsets(top: 47, left: 0, bottom: 0, right: -side)
+        try await Task.sleep(for: .milliseconds(600))
+        XCTAssertEqual(builds(since: start), ["camera view build desk"], "the keyboard rebuilt the viewfinder")
+    }
+
+    private func builds(since start: Date) -> [String] {
+        EventTrail.shared.flush()
+        return EventTrail.shared.events(from: start, to: Date()).map(\.e).filter { $0.hasPrefix("camera view build ") }
     }
 }

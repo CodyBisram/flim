@@ -127,13 +127,20 @@ struct CameraView: View {
                 // space is the Duo's open display however the value arrived. Held upright open
                 // too: the phone's full-width viewfinder there is taller than the display allows
                 // and pushes the shutter row off its bottom edge.
+                //
+                // Judged on the full space, safe areas included, as the tabs do: a keyboard on a
+                // sheet over the camera (Post's caption) leaves a phone less height than width,
+                // and swapping layouts for it built a new viewfinder behind the sheet, which
+                // froze the app for nine seconds (1.7.15 freeze reports, 2026-12-25).
                 GeometryReader { proxy in
-                    if deskLayout.usesRail || proxy.size.width > proxy.size.height {
+                    if deskLayout.usesRail || DeskLayout.resolve(horizontalSizeClass: nil, proxy: proxy) == .open {
                         deskOpenLayer
                     } else {
                         deskLayer
                     }
                 }
+                // Nothing on the camera takes typing, so a keyboard over it is never its own.
+                .ignoresSafeArea(.keyboard)
             } else {
                 v1Layer
             }

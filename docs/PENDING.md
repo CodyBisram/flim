@@ -24,6 +24,19 @@ Rewritten 2026-12-18, the day 1.7.13 (build 513) went live.
 - **owner:** app icon layers with dark and tinted variants, and the brand mark. Need Icon
   Composer and the source art. `owner`
 
+## 1.7.16, on TestFlight, not submitted
+
+- **The app froze for nine seconds when the keyboard came up on Post** (1.7.15 freeze reports from
+  two people, Dec 23 and 25; most likely the Dec 19 caption report too). The keyboard left the
+  hidden camera less height than width, it took that for the open Duo and built a new viewfinder.
+  The camera now judges the full display, as the tabs do.
+
+On device, on a 6.1 inch phone:
+1. Camera tab, open your newest shot bottom right, Post, tap the caption, type, close the
+   keyboard. No freeze at any point. Try it with the emoji keyboard too, which is taller.
+2. Back on the camera: the viewfinder is live and takes a photo.
+3. The Duo, open and closed: the camera looks as it did.
+
 ## On device, from 1.7.13
 
 1. Cold open the Feed on a slow connection (or Low Data Mode): the cards come in without the
