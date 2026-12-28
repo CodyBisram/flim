@@ -63,6 +63,12 @@ const supabase = createClient(
 // for the life of this instance rather than re-reading the environment on every hit.
 const ONE_SHOT_PUSH_SECRET = Deno.env.get("ONE_SHOT_PUSH_SECRET");
 
+/// Campaigns the database's own schedule (pg_cron) may call, with the `x-cron-secret` every other
+/// scheduled push already uses. Only ones whose cohort is empty outside their moment belong here:
+/// holding that secret must never be enough to send any other campaign.
+const CRON_SECRET = Deno.env.get("CRON_SECRET");
+const CRON_CAMPAIGNS = new Set(["new-year-2027"]);
+
 /// Constant-time string comparison. Hashes both inputs to a fixed-length digest first (SHA-256,
 /// 32 bytes always) so the comparison never has an early exit or a length check to time against;
 /// a naive `a === b` or a byte loop that returns on the first mismatch leaks how many leading
@@ -138,6 +144,7 @@ const CAMPAIGNS: Record<string, Resolver> = {
   "spotlight-last-call": spotlightLastCallCohort,
   "thanksgiving": thanksgivingCohort,
   "christmas-eve": christmasEveCohort,
+  "new-year-2027": newYear2027Cohort,
 };
 
 /// The claim ledger's key for a campaign, when it is not the campaign's own name. A recurring
@@ -325,6 +332,72 @@ async function christmasEveCohort(): Promise<Recipient[]> {
   return ((data ?? []) as { id: string; username: string }[])
     .filter((u) => u.username !== "applereview")
     .map((u) => ({ userId: u.id, title: CHRISTMAS_EVE_TITLE, body: CHRISTMAS_EVE_BODY, route: { t: "rolls" } }));
+}
+
+// ------------------------------------------------------------
+// new-year-2027 (the owner's copy, 2026-12-27): everyone reachable, at their OWN midnight, App Review
+// left out. Called once an hour across Dec 31 and Jan 1: each run finds only the people whose clock
+// has just turned, and the claim ledger keeps it to one each however many runs there are. The window
+// is three hours, not one, so a run that fails is made up by the next; after it, nobody is told happy
+// new year in the middle of the morning. Outside it the cohort is empty, in any year.
+//
+// Someone who has shared nothing (no post, no shot in a roll) is not thanked for photos.
+
+const NEW_YEAR_TITLE = "Happy 2027 \u{1F386}";
+const NEW_YEAR_SHARED_BODY =
+  "Happy New Year from Cody \u{1F9E1} Thank you for every photo, every roll and every friend you " +
+  "brought along. The best of FLIM is still ahead.";
+const NEW_YEAR_FIRST_BODY =
+  "Happy New Year from Cody \u{1F9E1} Thank you for being here. The best of FLIM is still ahead, " +
+  "and I can't wait to see your first photo.";
+/// For a phone that has not reported a zone (a build from before 1.6.2): where most people are.
+const NEW_YEAR_DEFAULT_ZONE = "America/New_York";
+const NEW_YEAR_WINDOW_HOURS = 3;
+
+/// Whether `zone`'s clock reads the first hours of January 1, 2027. A zone this runtime does not
+/// know is read as the default rather than failing the run for everyone.
+function isNewYear2027In(zone: string, now: Date): boolean {
+  let parts: Intl.DateTimeFormatPart[];
+  try {
+    parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: zone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric",
+    }).formatToParts(now);
+  } catch {
+    return zone !== NEW_YEAR_DEFAULT_ZONE && isNewYear2027In(NEW_YEAR_DEFAULT_ZONE, now);
+  }
+  const read = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  return read("year") === 2027 && read("month") === 1 && read("day") === 1 && read("hour") < NEW_YEAR_WINDOW_HOURS;
+}
+
+async function newYear2027Cohort(now: Date): Promise<Recipient[]> {
+  const reachable = await reachableUsers();
+  const [users, zones] = await Promise.all([
+    supabase.from("users").select("id, username").in("id", reachable),
+    supabase.from("client_versions").select("user_id, timezone").in("user_id", reachable),
+  ]);
+  // A failed zone read must not pass for "no zone": it would send everyone at Eastern midnight.
+  if (users.error) throw new Error(`users read failed: ${users.error.message}`);
+  if (zones.error) throw new Error(`client_versions read failed: ${zones.error.message}`);
+  const zoneOf = new Map(
+    ((zones.data ?? []) as { user_id: string; timezone: string | null }[]).map((z) => [z.user_id, z.timezone]),
+  );
+  const people = ((users.data ?? []) as { id: string; username: string }[])
+    .filter((u) => u.username !== "applereview")
+    .filter((u) => isNewYear2027In(zoneOf.get(u.id) ?? NEW_YEAR_DEFAULT_ZONE, now));
+
+  return await Promise.all(people.map(async (u) => {
+    const [posts, rollShots] = await Promise.all([
+      supabase.from("posts").select("id", { count: "exact", head: true }).eq("user_id", u.id),
+      supabase.from("photos").select("id", { count: "exact", head: true }).eq("user_id", u.id).not("roll_id", "is", null),
+    ]);
+    if (posts.error) throw new Error(`posts count failed: ${posts.error.message}`);
+    if (rollShots.error) throw new Error(`photos count failed: ${rollShots.error.message}`);
+    const shared = (posts.count ?? 0) + (rollShots.count ?? 0) > 0;
+    return {
+      userId: u.id, title: NEW_YEAR_TITLE, body: shared ? NEW_YEAR_SHARED_BODY : NEW_YEAR_FIRST_BODY,
+      route: { t: "camera" },
+    };
+  }));
 }
 
 /// Everyone reachable who has never taken a single photograph.
@@ -1349,14 +1422,22 @@ Deno.serve(async (req) => {
     );
   }
   const provided = req.headers.get("x-one-shot-secret") ?? "";
-  if (!(await timingSafeEqual(provided, ONE_SHOT_PUSH_SECRET))) {
+  const url = new URL(req.url);
+  const fromCron = !!CRON_SECRET && CRON_CAMPAIGNS.has(url.searchParams.get("campaign") ?? "") &&
+    (await timingSafeEqual(req.headers.get("x-cron-secret") ?? "", CRON_SECRET));
+  if (!fromCron && !(await timingSafeEqual(provided, ONE_SHOT_PUSH_SECRET))) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  const url = new URL(req.url);
-  const now = new Date();
   const name = url.searchParams.get("campaign") ?? "";
   const send = url.searchParams.get("send") === "true";
+  // `?at=<ISO time>` asks a DRY RUN what a run at that moment would do, for a campaign that depends
+  // on the clock (new-year-2027). Refused with send=true: a real send only ever uses the real time.
+  const at = url.searchParams.get("at");
+  const now = at ? new Date(at) : new Date();
+  if (at && (send || Number.isNaN(now.getTime()))) {
+    return Response.json({ error: "at must be an ISO time, and only for a dry run", claimed: 0 }, { status: 400 });
+  }
   const resolve = CAMPAIGNS[name];
 
   if (!resolve) {
