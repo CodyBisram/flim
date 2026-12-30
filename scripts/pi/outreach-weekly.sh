@@ -26,10 +26,11 @@
 # and the gate still see every earlier batch (nobody is ever listed twice), and removes the
 # copies again on the way out.
 #
-# Claude runs on the Pi's claude.ai login (~/.claude/.credentials.json from /login), NOT the
-# setup-token in CLAUDE_CODE_OAUTH_TOKEN: that token cannot load claude.ai connectors, so it is
-# removed from this script's environment. The repo is public: no code is ever written into it;
-# the name to code mapping lives only in the code's note in the database.
+# The research step signs in with the Pi's long-lived setup token (~/.config/claude/oauth-token),
+# the same one flim-job.sh uses. It used the interactive login until 2026-12-30: that one expires
+# about every 28 days and stopped this job twice (2026-10-25 and 2026-12-02). The repo is public:
+# no code is ever written into it; the name to code mapping lives only in the code's note in the
+# database.
 set -u
 
 main() {
@@ -88,6 +89,7 @@ main() {
 
   # ---- 1. Preflight --------------------------------------------------------------------------
   [ -n "$DB_URL" ] || { stop "no FLIM_DB_URL in ~/.config/flim-hooks.env"; return 1; }
+  db_env || { stop "FLIM_DB_URL is not a postgres URI"; return 1; }
   [ -n "$POSTAL" ] || { stop "no FLIM_OUTREACH_POSTAL in ~/.config/flim-hooks.env; every email needs a postal address"; return 1; }
   db_status > "$RUN/status.tsv" 2>> "$LOG" \
     || { stop "database unreachable, or flim_outreach not granted to the Pi's role (see the log)"; return 1; }
@@ -107,8 +109,11 @@ main() {
   part A | sed -e "s|__DATE__|$DATE|g" -e "s|__MODE__|$MODE|g" > "$RUN/part-a.txt"
   claude_run "$REPO" 5400 --model "${OUTREACH_MODEL:-opus}" \
     --tools "Read,Glob,Grep,Write,Edit,WebSearch,WebFetch" \
-    --allowedTools "Read,Glob,Grep,Write,Edit,WebSearch,WebFetch" \
+    --allowedTools "Read(/$REPO/**)" "Edit(/$REPO/social/outreach/**)" WebSearch WebFetch \
     --disallowedTools "mcp__*" < "$RUN/part-a.txt" >> "$LOG" 2>&1
+  if grep -qE '^(Failed to authenticate|Invalid API key|Not logged in|You.ve hit your .*limit)' "$LOG" && [ ! -f "$FILE" ]; then
+    stop "the research step could not run: $(grep -E '^(Failed to authenticate|Invalid API key|Not logged in|You.ve hit your .*limit)' "$LOG" | tail -1)"; return 1
+  fi
   [ -f "$FILE" ] && [ -f social/outreach/.plan.json ] \
     || { stop "the research step wrote no batch file or no plan (see $LOG)"; return 1; }
   mv social/outreach/.plan.json "$RUN/plan.json"
@@ -168,14 +173,15 @@ main() {
 # The two prompt parts, cut from outreach-prompt.md at the "=== PART" lines.
 part() { awk -v want="=== PART $1:" 'index($0, "=== PART ") == 1 { on = (index($0, want) == 1); next } on' "$HERE/outreach-prompt.md"; }
 
-# Headless Claude on the claude.ai login, with no permission prompts: anything not in
-# --allowedTools is refused (dontAsk), no user or local settings file can widen that
-# (--setting-sources project; the repo tracks no settings file), and --tools removes every
-# other built-in tool from view. Prompt on stdin, never on the command line.
+# Headless, on the setup token, with no permission prompts: anything not in --allowedTools is
+# refused (dontAsk), no user or local settings file can widen that (--setting-sources project; the
+# repo tracks no settings file), and --tools removes every other built-in tool from view. This step
+# reads strangers' web pages, so it may read this clone only and write social/outreach/ only: the
+# secrets elsewhere on the Pi are out of its reach. Prompt on stdin, never on the command line.
 claude_run() {
   local dir=$1 secs=$2; shift 2
-  (cd "$dir" && env -u CLAUDE_CODE_OAUTH_TOKEN -u GH_TOKEN -u ANTHROPIC_API_KEY \
-    timeout "$secs" claude -p --output-format text --permission-mode dontAsk --setting-sources project "$@")
+  (cd "$dir" && unset GH_TOKEN ANTHROPIC_API_KEY \
+    && CLAUDE_CODE_OAUTH_TOKEN="$(cat ~/.config/claude/oauth-token)" timeout "$secs" claude -p --output-format text --permission-mode dontAsk --setting-sources project "$@")
 }
 
 # The Gmail credentials reach the sender through its environment only, never its arguments.
@@ -184,7 +190,13 @@ gmail_send() {
     python3 "$HERE/outreach_send.py" "$@"
 }
 
-db() { psql "$DB_URL" -X -q -At -F $'\t' -v ON_ERROR_STOP=1 "$@"; }
+# The login goes to psql in its environment, never on its command line, where any process could read it.
+db_env() {
+  local re='^postgres(ql)?://([^:]+):([^@]*)@([^:/]+):([0-9]+)/([^?]+)'
+  [[ $DB_URL =~ $re ]] || return 1
+  DB_USER=${BASH_REMATCH[2]} DB_PASS=${BASH_REMATCH[3]} DB_HOST=${BASH_REMATCH[4]} DB_PORT=${BASH_REMATCH[5]} DB_NAME=${BASH_REMATCH[6]}
+}
+db() { PGUSER=$DB_USER PGPASSWORD=$DB_PASS PGHOST=$DB_HOST PGPORT=$DB_PORT PGDATABASE=$DB_NAME PGSSLMODE=require PGCONNECT_TIMEOUT=15 psql -X -q -At -F $'\t' -v ON_ERROR_STOP=1 "$@"; }
 db_status() { printf 'SET ROLE flim_outreach;\nSELECT code, uses, note FROM public.outreach_codes_status();\n' | db; }
 
 # One code per passing entry, keyed by entry number. The name goes in as a psql variable, quoted

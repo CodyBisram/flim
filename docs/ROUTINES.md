@@ -144,9 +144,10 @@ next run uses) in five steps, each with only the tools it needs:
 
 Every headless run uses `--permission-mode dontAsk` (anything not allowed is refused, never
 asked), `--tools` to hide every other built-in tool, and `--setting-sources project` so no user
-settings file on the Pi can widen that. It runs on the Pi's claude.ai login, not the setup token:
-a `claude setup-token` token cannot load claude.ai connectors, so the script removes
-`CLAUDE_CODE_OAUTH_TOKEN` from its own environment. The owner push goes through ntfy, the same path
+settings file on the Pi can widen that. The research step may read the clone only and write
+`social/outreach/` only, because it reads strangers' web pages. It signs in with the Pi's
+long-lived setup token, like the other jobs; the interactive login it used until 2026-12-30 expires
+about every 28 days. The owner push goes through ntfy, the same path
 `flim-job.sh` uses; `raise_ops_alert` is service-role only and the Pi holds no service key.
 
 The codes: `public.mint_outreach_code(p_name)` (migration `2026-09-26_outreach_codes.sql`) inserts
