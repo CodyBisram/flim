@@ -891,7 +891,10 @@ struct RollsView: View {
                     Task {
                         defer { inviteBusy.remove(roll.id) }
                         do {
-                            _ = try await rolls.joinRoll(inviteCode: roll.inviteCode, userId: uid)
+                            let joined = try await rolls.joinRoll(inviteCode: roll.inviteCode, userId: uid)
+                            // The camera points at the roll you just joined, the same as joining
+                            // with a code (`JoinRollView`); without it the next shot was Personal.
+                            CameraRollSelection.select(joined, for: uid)
                             Haptics.success()
                             await load()
                         } catch {

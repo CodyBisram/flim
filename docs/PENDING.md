@@ -53,6 +53,9 @@ On device:
    back, and the row appears. Block someone in the row and they leave it.
 2. Paper, airplane mode, scroll to photos not loaded before: the retry arrow is easy to see, and
    tapping it back online loads the photo without opening anything.
+3. From the build after 521: have a friend use "Start another with this group" on a finished roll,
+   tap Join on the Invited card in the Rolls tab, then open the camera. It shows that roll's name,
+   not Personal.
 
 ## On device, from 1.7.13
 

@@ -158,7 +158,7 @@ without either word appearing here.
 Two rules if this is edited again: never repeat a word across name, subtitle and keywords, and do
 not add plurals of words already present. Apple handles both.
 
-## What's New (version 1.7.16), draft 2026-12-30, build TBD (521 expected)
+## What's New (version 1.7.16), draft 2026-12-30, build TBD (522 expected)
 
 > **PASTE ONLY THE INDENTED BLOCK BELOW.** Everything under "Ship notes" is internal.
 
@@ -170,8 +170,9 @@ not add plurals of words already present. Apple handles both.
 
 ### Ship notes (internal, do NOT paste)
 
-Not build 520: the build after it keeps People you know working after a failed load, and drops
-someone you block from it. No server change has to land first. No new data collection, so the App
+Not build 520 or 521. 521 keeps People you know working after a failed load, and drops someone
+you block from it. The build after 521 points the camera at a roll you join from the Invited card
+on the Rolls tab. No server change has to land first. No new data collection, so the App
 Privacy label is unchanged.
 
 After submitting: `gh workflow run asc-watch.yml -f version=1.7.16`. When it is live:
