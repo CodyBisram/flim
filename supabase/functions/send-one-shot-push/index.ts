@@ -345,10 +345,10 @@ async function christmasEveCohort(): Promise<Recipient[]> {
 
 const NEW_YEAR_TITLE = "Happy 2027 \u{1F386}";
 const NEW_YEAR_SHARED_BODY =
-  "Happy New Year from Cody \u{1F9E1} Thank you for every photo, every roll and every friend you " +
+  "Happy New Year from Cody \u{1F389} Thank you for every photo, every roll and every friend you " +
   "brought along. The best of FLIM is still ahead.";
 const NEW_YEAR_FIRST_BODY =
-  "Happy New Year from Cody \u{1F9E1} Thank you for being here. The best of FLIM is still ahead, " +
+  "Happy New Year from Cody \u{1F389} Thank you for being here. The best of FLIM is still ahead, " +
   "and I can't wait to see your first photo.";
 /// For a phone that has not reported a zone (a build from before 1.6.2): where most people are.
 const NEW_YEAR_DEFAULT_ZONE = "America/New_York";
