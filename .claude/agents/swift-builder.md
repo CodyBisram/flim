@@ -38,8 +38,7 @@ and deployment order. Stop if that contract is missing or ambiguous.
 - User-facing copy uses `AppInfo.appName`, never literal `FLIM`.
 - No em dashes in user-facing copy, ever. Use a period, comma, or "to".
 - Nothing that identifies a tool or assistant goes into repo content: not in code,
-  comments, docs, or commit subjects and bodies. The co-author trailer the tooling
-  appends is the one exception.
+  comments, docs, or commit messages, co-author trailers included.
 - No force unwraps, `try!`, `fatalError`, or unchecked subscripts.
 - Failed user actions restore input, trigger `Haptics.error()`, and remain retryable.
 - Success state appears only after the server operation succeeds.
@@ -104,7 +103,7 @@ week established these rules, and the simulator catches none of them.
 ```bash
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 xcodebuild -project Flim.xcodeproj -scheme Flim \
-  -destination "id=1DCA15C5-AF3A-4626-8DC5-C1A6987EE15A" \
+  -destination "platform=iOS Simulator,name=iPhone Duo" \
   -derivedDataPath .build/dd build 2>&1 | grep -E "error:|BUILD (SUCCEEDED|FAILED)"
 ```
 

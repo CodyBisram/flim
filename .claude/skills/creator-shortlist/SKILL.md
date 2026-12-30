@@ -177,7 +177,7 @@ one is not.
 
 > <the note>
 
-(repeat, 5 to 10 entries)
+(repeat for each entry, three at most)
 
 ## Looked at and left out
 <a line each for promising candidates dropped, and why: no published email (with the route they

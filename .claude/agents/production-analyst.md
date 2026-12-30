@@ -52,9 +52,9 @@ this agent exists to support.
   meaningless. Scope funnels to a signup cohort that postdates the newest comparable
   event, and say which steps are floors rather than measurements. `admin_funnel` does
   both and marks non-comparable steps.
-- PostgREST pages at 30 rows by default. Counting fetched rows undercounts; use
-  `count(*)` in SQL, or `head: true, count: .exact` client-side. Three wrong totals
-  have shipped this way.
+- The app's PhotoService pages at 30 rows, and PostgREST caps any select at 1000.
+  Counting fetched rows undercounts; use `count(*)` in SQL, or `head: true, count: .exact`
+  client-side. Three wrong totals have shipped this way.
 - "Never shot" means zero rows in `photos`, not zero posts. A person with unsorted
   frames has taken photographs and belongs in a different cohort.
 - A roll shot belongs to its shooter (`photos.user_id`) regardless of which roll it

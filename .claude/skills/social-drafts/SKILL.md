@@ -40,8 +40,8 @@ FLIM's copy voice, which is also the app's design ethos:
   strings, no "we're SO excited".
 - No hashtag piles. At most one or two, only when they genuinely index the content.
 - No growth-hack CTAs. FLIM is invite-only by design; never beg for downloads or follows,
-  never run "tag a friend" mechanics. "Nobody is suggested to you, and nobody is ranked"
-  is the brand; the copy must live by it.
+  never run "tag a friend" mechanics. "No ads and no ranks" is the brand; the copy must
+  live by it.
 - The app is written FLIM, in caps.
 - X is the build-in-public channel: what got built, why, what it felt like to get right.
   Specific beats general. A concrete detail (the 04:00 day boundary, film strips per

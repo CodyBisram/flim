@@ -115,8 +115,7 @@ distinction above. That exact phrasing let a cross-account roll insert through o
 - `!AppInfo.isAppStore` and `#if DEBUG` are used for their correct environments.
 - RLS, grants, and definer functions are unchanged unless `supabase-guardian` owned them.
 - No secrets, tokens, personal photos, or em dashes in commit messages. The subject and
-  body are written as the owner; the co-author trailer the tooling appends is the one
-  place a tool is named.
+  body are written as the owner. Nothing names a tool or assistant, trailers included.
 - EV formula parity remains intact between `InstantFilmProcessor` and `scripts/fit_lut.py`.
 - Any new entitlement or capability is blocked until portal setup and match regeneration.
 - Any mutation that changes what a widget or the Live Activity shows also refreshes the

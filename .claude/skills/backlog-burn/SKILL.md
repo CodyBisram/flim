@@ -47,8 +47,8 @@ skill; when in doubt about whether an item qualifies, it does not.
 4. Verify before every commit: full build plus FlimTests via the sim-verifier toolkit
    commands. A test-only item must FAIL before the fix exists or PASS for new coverage;
    a dead-code item must build clean after removal.
-5. Commits: one per item, one plain line in the repo's voice. The co-author trailer the
-   tooling appends is fine.
+5. Commits: one per item, one plain line in the repo's voice. No co-author or
+   other attribution trailer.
 6. Report per iteration using the agent-completion contract (STATUS / CHANGED /
    VERIFIED / NOT VERIFIED / RISKS / HANDOFF).
 

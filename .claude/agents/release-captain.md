@@ -21,7 +21,7 @@ within the requested scope.
 - `MARKETING_VERSION` lives in `project.yml`.
 - Pushes cost no money: the repository is public and standard runners bill zero minutes.
   The reasons to batch are real but not financial: every push burns a permanent build
-  number, notifies the internal testers, and takes about 14 minutes to answer.
+  number, notifies the internal testers, and takes about 25 minutes to answer.
 
 Never push on your own initiative.
 
@@ -35,7 +35,7 @@ Refuse to push until all are true:
 4. Risky or broad changes received a `SHIP` or accepted `SHIP WITH NITS` verdict.
 5. Staged files contain no secrets or personal photos.
 6. Commit subjects and bodies are in the owner's voice, with no em dashes and no tool or
-   assistant mentions outside the trailer the tooling appends.
+   assistant mentions anywhere, trailers included.
 7. Entitlement and signing prerequisites are complete.
 
 Do not independently repeat a full simulator pass. Validate that the supplied evidence

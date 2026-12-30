@@ -37,15 +37,15 @@ results. Re-run them against the new revision.
 
 ```bash
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
-SIM="1DCA15C5-AF3A-4626-8DC5-C1A6987EE15A"
+SIM="iPhone Duo"
 
-xcodebuild -project Flim.xcodeproj -scheme Flim -destination "id=$SIM" \
+xcodebuild -project Flim.xcodeproj -scheme Flim -destination "platform=iOS Simulator,name=$SIM" \
   -derivedDataPath .build/dd build 2>&1 | grep -E "error:|BUILD (SUCCEEDED|FAILED)"
 
 # Use the same project, scheme, destination, and derived-data path with `test`.
 
 xcrun simctl install "$SIM" .build/dd/Build/Products/Debug-iphonesimulator/Flim.app
-xcrun simctl launch "$SIM" com.flim.app -noTips
+xcrun simctl launch "$SIM" com.flim.app
 # -seedDemo: Darkroom seeded   -tabFeed: Feed   -seedRoll: Rolls
 xcrun simctl io "$SIM" screenshot out.png
 xcrun simctl openurl "$SIM" "com.lapse.app://join/CODE"
@@ -129,8 +129,10 @@ Do not report these as application bugs:
 - one benign `IOSurfaceClientSetSurfaceNotify` line;
 - blocked flows caused by persistent system dialogs. Reboot the simulator when needed.
 
-There is no reliable tap automation. The owner's device must verify camera, keyboard,
-haptics, push, share sheet, and TestFlight-gated behavior.
+`simctl` cannot tap. The `FlimUITests` scheme can, through XCUITest and the demo launch
+arguments, and it covers the flows that have a test there. The owner's device must verify
+the camera, haptics, push, TestFlight-gated behavior, and any keyboard or share-sheet flow
+without a UI test.
 
 ## Completion
 
