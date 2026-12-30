@@ -158,6 +158,25 @@ without either word appearing here.
 Two rules if this is edited again: never repeat a word across name, subtitle and keywords, and do
 not add plurals of words already present. Apple handles both.
 
+## What's New (version 1.7.16), draft 2026-12-30, build TBD (521 expected)
+
+> **PASTE ONLY THE INDENTED BLOCK BELOW.** Everything under "Ship notes" is internal.
+
+    Fixed a freeze some people hit when adding a caption to a post. Thank you to everyone who told us.
+
+    New here? People you know stays in your feed until you've added six friends, and adding one brings up the next.
+
+    Fixes. A photo that didn't load has a retry button you can see on Paper. The zoom control steps aside when the camera isn't available.
+
+### Ship notes (internal, do NOT paste)
+
+Not build 520: the build after it keeps People you know working after a failed load, and drops
+someone you block from it. No server change has to land first. No new data collection, so the App
+Privacy label is unchanged.
+
+After submitting: `gh workflow run asc-watch.yml -f version=1.7.16`. When it is live:
+`update app_release_gate set latest_version = '1.7.16';`
+
 ## What's New (version 1.7.15), build 517, live 2026-12-21
 
 Shipped with the 1.7.14 text below, unchanged. Build 517 is 1.7.14 plus the freeze detector

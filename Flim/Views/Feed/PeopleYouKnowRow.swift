@@ -55,13 +55,20 @@ struct PeopleYouKnowRow: View {
     /// The next `shownCount` of the pool, minus anyone the viewer has since followed, including
     /// from this row's own Follow button: the per-launch `picked` cache is not invalidated by a
     /// follow, so without this a just-followed person stayed listed until the next cold launch.
-    static func shown(_ pool: [(profile: UserProfile, reason: String)],
+    /// Anyone blocked since goes the same way: a block does not empty the cache either.
+    static func shown(_ pool: [(profile: UserProfile, reason: String)], blocked: Set<UUID> = [],
                       isFollowing: (UUID) -> Bool) -> [(profile: UserProfile, reason: String)] {
-        Array(pool.filter { !isFollowing($0.profile.id) }.prefix(shownCount))
+        Array(pool.filter { !isFollowing($0.profile.id) && !blocked.contains($0.profile.id) }.prefix(shownCount))
+    }
+
+    /// Whether a load is kept for the rest of the launch. An empty one counts only when the
+    /// server answered: kept after a failed read, it hid the row until the app was relaunched.
+    static func shouldKeep(candidates: Int, serverAnswered: Bool) -> Bool {
+        candidates > 0 || serverAnswered
     }
 
     private var visiblePeople: [(profile: UserProfile, reason: String)] {
-        Self.shown(people) { feed.isFollowing($0) }
+        Self.shown(people, blocked: feed.blockedIds) { feed.isFollowing($0) }
     }
 
     private var visible: Bool {
@@ -128,10 +135,12 @@ struct PeopleYouKnowRow: View {
                 loaded = true
                 return
             }
-            await feed.loadFollowers(userId: uid)
+            let answered = await feed.loadFollowers(userId: uid)
             let sections = await feed.discoverSections(excluding: uid)
+            // Scrolled away mid-load: the reads were cut short, so the next appearance loads again.
+            guard !Task.isCancelled else { return }
             people = Self.pick(sections)
-            Self.picked[uid] = people
+            if Self.shouldKeep(candidates: people.count, serverAnswered: answered) { Self.picked[uid] = people }
             loaded = true
         }
         .animation(.easeOut(duration: 0.3), value: visible)

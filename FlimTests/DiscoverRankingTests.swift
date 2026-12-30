@@ -95,4 +95,19 @@ struct DiscoverRankingTests {
         followed = Set(all.prefix(PeopleYouKnowRow.followThreshold - 1).map(\.id))
         #expect(PeopleYouKnowRow.shown(pool) { followed.contains($0) }.count == 3)
     }
+
+    @Test("someone blocked since the load leaves the row, and the next person comes up")
+    func blocked() {
+        let all = (0..<5).map { profile("p\($0)") }
+        let pool = PeopleYouKnowRow.pick([FeedService.DiscoverSection(title: "Follows you", profiles: all)])
+        let shown = PeopleYouKnowRow.shown(pool, blocked: [all[0].id]) { _ in false }
+        #expect(shown.map(\.profile.id) == [all[1].id, all[2].id, all[3].id])
+    }
+
+    @Test("an empty load is kept for the launch only when the server answered")
+    func keeps() {
+        #expect(!PeopleYouKnowRow.shouldKeep(candidates: 0, serverAnswered: false))
+        #expect(PeopleYouKnowRow.shouldKeep(candidates: 0, serverAnswered: true))
+        #expect(PeopleYouKnowRow.shouldKeep(candidates: 2, serverAnswered: false))
+    }
 }

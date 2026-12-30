@@ -49,6 +49,8 @@ On device, on a 6.1 inch phone:
 On device:
 1. An account following fewer than six people: the row shows three people, Add one, the next
    appears; it goes at six.
+   From the build after 520: open the app in airplane mode, reconnect, leave the Feed and come
+   back, and the row appears. Block someone in the row and they leave it.
 2. Paper, airplane mode, scroll to photos not loaded before: the retry arrow is easy to see, and
    tapping it back online loads the photo without opening anything.
 
