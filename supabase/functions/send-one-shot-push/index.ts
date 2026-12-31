@@ -67,7 +67,7 @@ const ONE_SHOT_PUSH_SECRET = Deno.env.get("ONE_SHOT_PUSH_SECRET");
 /// scheduled push already uses. Only ones whose cohort is empty outside their moment belong here:
 /// holding that secret must never be enough to send any other campaign.
 const CRON_SECRET = Deno.env.get("CRON_SECRET");
-const CRON_CAMPAIGNS = new Set(["new-year-2027"]);
+const CRON_CAMPAIGNS = new Set(["new-year-2027", "new-year-spotlight"]);
 
 /// Constant-time string comparison. Hashes both inputs to a fixed-length digest first (SHA-256,
 /// 32 bytes always) so the comparison never has an early exit or a length check to time against;
@@ -145,6 +145,7 @@ const CAMPAIGNS: Record<string, Resolver> = {
   "thanksgiving": thanksgivingCohort,
   "christmas-eve": christmasEveCohort,
   "new-year-2027": newYear2027Cohort,
+  "new-year-spotlight": newYearSpotlightCohort,
 };
 
 /// The claim ledger's key for a campaign, when it is not the campaign's own name. A recurring
@@ -936,9 +937,20 @@ function spotlightWeeklySchedule(now: Date): { week: string; variant: string; ti
   });
 }
 
+/// Weeks the Friday push sits out (the owner, 2026-12-30): the week of 2026-12-28 has
+/// new-year-spotlight instead. The rotation carries on as if it had gone.
+const SPOTLIGHT_WEEKLY_SKIPPED_WEEKS = new Set(["2026-12-28"]);
+
 async function spotlightWeeklyCohort(now: Date): Promise<Recipient[]> {
   const week = currentSpotlightWeekKey(now);
+  if (SPOTLIGHT_WEEKLY_SKIPPED_WEEKS.has(week)) return [];
   const { title, body } = spotlightWeeklyCopy(week);
+  return (await spotlightUnenteredPeople(week))
+    .map((u) => ({ userId: u.id, title, body, route: { t: "camera" } }));
+}
+
+/// Reachable, on 1.6.0 or later, with nothing up for `week`; the owner and the review account out.
+async function spotlightUnenteredPeople(week: string) {
   const versionOf = await versionsByUser();
   const { data: entries, error } = await supabase
     .from("spotlight_entries").select("user_id").eq("week_key", week).is("removed_at", null);
@@ -947,8 +959,24 @@ async function spotlightWeeklyCohort(now: Date): Promise<Recipient[]> {
   const entered = new Set(((entries ?? []) as { user_id: string }[]).map((e) => e.user_id));
   return (await reachableNamedUsers())
     .filter((u) => !versionBelow(versionOf.get(u.id), "1.6.0"))
-    .filter((u) => !entered.has(u.id))
-    .map((u) => ({ userId: u.id, title, body, route: { t: "camera" } }));
+    .filter((u) => !entered.has(u.id));
+}
+
+// ------------------------------------------------------------
+// new-year-spotlight (the owner's copy, 2026-12-30): 18:00 New York on New Year's Eve, in place of
+// that week's Friday push, to the same people. Called by pg_cron, so its cohort is empty outside
+// 18:00 to 20:59 New York on that one evening. The tap opens the camera: the night is just starting.
+
+const NEW_YEAR_SPOTLIGHT_TITLE = "Your New Year's Eve photos";
+const NEW_YEAR_SPOTLIGHT_BODY = "Put your favorite up for Spotlight. We're choosing on Monday.";
+const NEW_YEAR_SPOTLIGHT_FROM = Date.parse("2026-12-31T23:00:00Z");
+const NEW_YEAR_SPOTLIGHT_UNTIL = Date.parse("2027-01-01T02:00:00Z");
+
+async function newYearSpotlightCohort(now: Date): Promise<Recipient[]> {
+  if (now.getTime() < NEW_YEAR_SPOTLIGHT_FROM || now.getTime() >= NEW_YEAR_SPOTLIGHT_UNTIL) return [];
+  return (await spotlightUnenteredPeople(currentSpotlightWeekKey(now)))
+    .map((u) => ({ userId: u.id, title: NEW_YEAR_SPOTLIGHT_TITLE, body: NEW_YEAR_SPOTLIGHT_BODY,
+                   route: { t: "camera" } }));
 }
 
 // ------------------------------------------------------------
