@@ -158,7 +158,7 @@ without either word appearing here.
 Two rules if this is edited again: never repeat a word across name, subtitle and keywords, and do
 not add plurals of words already present. Apple handles both.
 
-## What's New (version 1.7.16), draft 2026-12-30, build 524 expected
+## What's New (version 1.7.16), build 524, live 2026-12-31
 
 > **PASTE ONLY THE INDENTED BLOCK BELOW.** Everything under "Ship notes" is internal.
 
@@ -175,8 +175,7 @@ you block from it. 522 points the camera at a roll you join from the Invited car
 tab. The build after 522 puts someone who signs up by typing a roll's code into that roll. No server change has to land first. No new data collection, so the App
 Privacy label is unchanged.
 
-After submitting: `gh workflow run asc-watch.yml -f version=1.7.16`. When it is live:
-`update app_release_gate set latest_version = '1.7.16';`
+Gate: `update app_release_gate set latest_version = '1.7.16';`, set 2026-12-31.
 
 ## What's New (version 1.7.15), build 517, live 2026-12-21
 

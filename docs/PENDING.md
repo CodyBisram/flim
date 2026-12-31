@@ -24,49 +24,29 @@ Rewritten 2026-12-18, the day 1.7.13 (build 513) went live.
 - **owner:** app icon layers with dark and tinted variants, and the brand mark. Need Icon
   Composer and the source art. `owner`
 
-## 1.7.16, on TestFlight, not submitted
+## 1.7.17, on TestFlight, not submitted
 
-- **The app froze for nine seconds when the keyboard came up on Post** (1.7.15 freeze reports from
-  two people, Dec 23 and 25; most likely the Dec 19 caption report too). The keyboard left the
-  hidden camera less height than width, it took that for the open Duo and built a new viewfinder.
-  The camera now judges the full display, as the tabs do.
-
-On device, on a 6.1 inch phone:
-1. Camera tab, open your newest shot bottom right, Post, tap the caption, type, close the
-   keyboard. No freeze at any point. Try it with the emoji keyboard too, which is taller.
-2. Back on the camera: the viewfinder is live and takes a photo.
-3. The Duo, open and closed: the camera looks as it did.
-
-## Also in 1.7.16, from build 520
-
-- **People you know stays longer.** It left the Feed at three follows; now it stays until six, and
-  adding someone brings the next person up. The Darkroom's "Find people you know" line follows
-  the same rule.
-- The zoom control is gone from the camera when access is off or something else has the camera.
-- A photo that failed to load has a retry you can see on Paper and VoiceOver can name.
-- Database scenario tests fail on any false check, and CI runs the two that hold today.
+- **A roll code left by a sign-up nobody finished no longer joins the next person on the phone.**
+  A redeemed code is held with the email it was redeemed for, dropped when a different address
+  signs in, and not filled in at the sign-in screen.
+- **People you know comes back when only its suggestions failed to load.**
+- The v2 sign-in screen (FLIM Beta) puts a typed roll code's holder in the roll, as 1.7.16 does.
 
 On device:
-1. An account following fewer than six people: the row shows three people, Add one, the next
-   appears; it goes at six.
-   From the build after 520: open the app in airplane mode, reconnect, leave the Feed and come
-   back, and the row appears. Block someone in the row and they leave it.
+1. Signed out, type an open roll's code with a new email, get as far as the emailed code and stop.
+   Close the app, reopen it: the code field is empty. Sign in as someone else: no join sheet.
+2. The same with the new email, finished this time: the join sheet says you joined that roll.
+
+## On device, from 1.7.16
+
+1. An account following fewer than six people: People you know shows three, Add one, the next
+   appears; it goes at six. Block someone in the row and they leave it.
 2. Paper, airplane mode, scroll to photos not loaded before: the retry arrow is easy to see, and
    tapping it back online loads the photo without opening anything.
-3. From the build after 521: have a friend use "Start another with this group" on a finished roll,
-   tap Join on the Invited card in the Rolls tab, then open the camera. It shows that roll's name,
-   not Personal.
-4. From the build after 522: signed out, type an open roll's code with a new email and sign up. The
-   join sheet opens by itself and says you joined that roll.
-
-## Also in 1.7.16, from the build after 523
-
-- **A freeze report says what the app was stuck on.** The main thread's call stack is read about 1,
-  3 and 8 seconds into a freeze and sent with the report, also when the app is closed during it.
-  Prompted by an 11.8 second freeze on the Feed (Dec 29) that could not be explained.
-
-On device: use the camera, Feed and a roll for a few minutes. Nothing feels different. The next
-freeze anyone has shows "stuck in" in its detail on the admin page.
+3. Have a friend use "Start another with this group" on a finished roll, tap Join on the Invited
+   card in the Rolls tab, then open the camera. It shows that roll's name, not Personal.
+4. The next freeze anyone has on 1.7.16 or later shows "stuck in" in its detail on the admin page.
+   Waiting on one to explain the 11.8 second Feed freeze of Dec 29.
 
 ## On device, from 1.7.13
 
