@@ -59,6 +59,15 @@ On device:
 4. From the build after 522: signed out, type an open roll's code with a new email and sign up. The
    join sheet opens by itself and says you joined that roll.
 
+## Also in 1.7.16, from the build after 523
+
+- **A freeze report says what the app was stuck on.** The main thread's call stack is read about 1,
+  3 and 8 seconds into a freeze and sent with the report, also when the app is closed during it.
+  Prompted by an 11.8 second freeze on the Feed (Dec 29) that could not be explained.
+
+On device: use the camera, Feed and a roll for a few minutes. Nothing feels different. The next
+freeze anyone has shows "stuck in" in its detail on the admin page.
+
 ## On device, from 1.7.13
 
 1. Cold open the Feed on a slow connection (or Low Data Mode): the cards come in without the

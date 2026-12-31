@@ -107,6 +107,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(FLIM_BUNDLE_ID)
+        # For MainThreadSample.c, the only C in the app: it reads a frozen main thread's stack.
+        SWIFT_OBJC_BRIDGING_HEADER: Flim/Support/Flim-Bridging-Header.h
         SWIFT_VERSION: "5.9"
         DEVELOPMENT_TEAM: DCU7GHRVUQ
         ENABLE_PREVIEWS: YES

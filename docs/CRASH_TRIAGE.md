@@ -71,7 +71,22 @@ The `__TEXT` segment's `vmaddr` is `0x100000000` (confirm with `otool -l`). So a
 `26188` is address `0x10000664c`. Passing the bare offset with `-l 0` returns the address back
 unchanged, which looks like a failure and is really the wrong load address.
 
-Frames are ordered root-first: the **deepest** subframe is where it crashed.
+Check which end is which before reading. In the rows from late 2026 the **first** frame is where the
+thread was (`libsystem_kernel` on top) and the deepest subframe is the app's launch (`dyld`).
+
+### Freezes (`kind = 'freeze'`), from the build after 523
+
+The app reports these itself, with the main thread's stack from during the freeze, in the same shape:
+
+- `detail` ends in `stuck in libsystem_kernel.dylib < AVFCapture < Flim`: innermost first, stopping
+  at our own code. Often that is the answer.
+- `callStacks` holds up to three samples of the one main thread, not three threads. `sampledAfter`
+  is how many seconds into the freeze (about 1, 3 and 8). The same place each time is something
+  waiting; different places are too much work.
+- `symbol` is there where the phone knows the name. `Flim` frames in a release build have none that
+  can be trusted, so take those through `atos` as above. For Apple's, a large `symbolOffset` means
+  the name is only the nearest one.
+- `{}` means the freeze came from an older build.
 
 ## 5. Read it
 

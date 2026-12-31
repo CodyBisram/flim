@@ -137,11 +137,11 @@ final class CrashReporter: NSObject, MXMetricManagerSubscriber {
     }
 
     /// A note from the app itself rather than from MetricKit (a slow camera viewfinder, a freeze):
-    /// stored and uploaded like a diagnostic, with no call stack and with the recent events around
-    /// `occurredAt`. The version, build, OS and model are read the way MetricKit reports them, so
+    /// stored and uploaded like a diagnostic, with the recent events around `occurredAt` and, for a
+    /// freeze, the call stack in MetricKit's shape as `tree`. The version, build, OS and model are read the way MetricKit reports them, so
     /// it lines up with the crash rows beside it.
     @MainActor
-    func recordNote(kind: String = "breadcrumb", detail: String, occurredAt: Date = .now) {
+    func recordNote(kind: String = "breadcrumb", detail: String, occurredAt: Date = .now, tree: String? = nil) {
         logger.notice("[\(kind, privacy: .public)] \(detail, privacy: .public)")
         let info = Bundle.main.infoDictionary
         store(Record(
@@ -153,9 +153,9 @@ final class CrashReporter: NSObject, MXMetricManagerSubscriber {
             osVersion: "\(UIDevice.current.systemName) \(UIDevice.current.systemVersion)",
             deviceModel: FeedbackService.deviceModel,
             occurredAt: occurredAt,
-            tree: "{}",
+            tree: tree ?? "{}",
             events: EventTrail.uploaded(EventTrail.shared.around(occurredAt))
-        ), treeObject: [String: Any]())
+        ), treeObject: tree.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) } ?? [String: Any]())
     }
 
     /// Keeps a record in the on-device log, flagged pending, and uploads it.

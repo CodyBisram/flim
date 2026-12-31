@@ -13,7 +13,8 @@ import Darwin
 /// once, and a marker file is written, both from this queue, so they are on disk even if the app
 /// never comes back. When the main thread answers, the freeze has ended: one of `reportAfter` or
 /// longer is reported, and the marker is removed. A marker still there at the next launch was a
-/// freeze the app was killed in (`reportUnfinished`).
+/// freeze the app was killed in (`reportUnfinished`). Either way the report has the main thread's
+/// call stack from during the freeze (`FreezeStack`).
 ///
 /// Only while the app is active: a suspended app answers nothing, and that is not a freeze. Off
 /// while a debugger is attached, where every breakpoint would be one.
@@ -22,16 +23,20 @@ final class FreezeWatch: @unchecked Sendable {
         var tick: TimeInterval = 0.25
         var noteAfter: TimeInterval = 1
         var reportAfter: TimeInterval = 2
+        /// What the main thread is stuck on is read at `noteAfter`, and again this far into a
+        /// freeze that lasts.
+        var resampleAfter: [TimeInterval] = [3, 8]
         var maxReportsPerLaunch = 5
     }
 
     static let shared = FreezeWatch(
         config: Config(), trail: .shared, markerURL: FreezeWatch.defaultMarkerURL,
-        onReport: { duration, startedAt in
+        onReport: { duration, startedAt, stack in
             CrashReporter.shared.recordNote(
                 kind: "freeze",
-                detail: "freeze \(String(format: "%.1f", duration))s · after: \(AppContext.summary())",
-                occurredAt: startedAt)
+                detail: "freeze \(String(format: "%.1f", duration))s · after: \(AppContext.summary())"
+                    + stuckIn(stack),
+                occurredAt: startedAt, tree: stack?.json)
         })
 
     static var defaultMarkerURL: URL {
@@ -44,7 +49,7 @@ final class FreezeWatch: @unchecked Sendable {
     private let trail: EventTrail
     private let markerURL: URL
     /// On the main thread, once a freeze of `reportAfter` or longer has ended.
-    private let onReport: @MainActor @Sendable (_ duration: TimeInterval, _ startedAt: Date) -> Void
+    private let onReport: @MainActor @Sendable (_ duration: TimeInterval, _ startedAt: Date, _ stack: FreezeStack?) -> Void
 
     private let queue = DispatchQueue(label: "com.flim.app.freeze-watch", qos: .userInitiated)
     // Everything below is confined to `queue`.
@@ -53,10 +58,12 @@ final class FreezeWatch: @unchecked Sendable {
     /// The ping not yet answered: when it was sent, by the uptime clock and the wall clock.
     private var waiting: (id: Int, uptime: TimeInterval, date: Date)?
     private var noted = false
+    private var sampler: MainThreadSampler?
+    private var samples: [FreezeStack.Sample] = []
     private var reportsThisLaunch = 0
 
     init(config: Config, trail: EventTrail, markerURL: URL,
-         onReport: @escaping @MainActor @Sendable (_ duration: TimeInterval, _ startedAt: Date) -> Void) {
+         onReport: @escaping @MainActor @Sendable (_ duration: TimeInterval, _ startedAt: Date, _ stack: FreezeStack?) -> Void) {
         self.config = config
         self.trail = trail
         self.markerURL = markerURL
@@ -66,8 +73,11 @@ final class FreezeWatch: @unchecked Sendable {
     /// Starts watching (the app became active). Does nothing under a debugger.
     func resume() {
         guard !Self.debuggerAttached else { return }
+        let sampler = MainThreadSampler()
         queue.async { [self] in
             guard timer == nil else { return }
+            self.sampler = sampler
+            samples = []
             waiting = nil
             noted = false
             let source = DispatchSource.makeTimerSource(queue: queue)
@@ -92,17 +102,24 @@ final class FreezeWatch: @unchecked Sendable {
         }
     }
 
+    private static func stuckIn(_ stack: FreezeStack?) -> String {
+        guard let stack, !stack.summary.isEmpty else { return "" }
+        return " · stuck in \(stack.summary)"
+    }
+
     /// Called once at launch: a marker left behind means the last process was killed mid-freeze.
     @MainActor
     func reportUnfinished() {
         guard let data = try? Data(contentsOf: markerURL) else { return }
+        let stack = FreezeStack.fromMarker(at: markerURL)
         try? FileManager.default.removeItem(at: markerURL)
         let note = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
         let startedAt = (note?["at"] as? TimeInterval).map(Date.init(timeIntervalSince1970:)) ?? Date()
         let thermal = note?["thermal"] as? String ?? "unknown"
         CrashReporter.shared.recordNote(
-            kind: "freeze", detail: "freeze never ended, the app was closed in it · thermal \(thermal)",
-            occurredAt: startedAt)
+            kind: "freeze", detail: "freeze never ended, the app was closed in it · thermal \(thermal)"
+                + Self.stuckIn(stack),
+            occurredAt: startedAt, tree: stack?.json)
     }
 
     /// Waits for the queue. For tests.
@@ -113,13 +130,20 @@ final class FreezeWatch: @unchecked Sendable {
     private func tick() {
         let now = ProcessInfo.processInfo.systemUptime
         if let waiting {
-            guard !noted, now - waiting.uptime >= config.noteAfter else { return }
-            noted = true
-            trail.log("freeze started", at: waiting.date)
-            let marker: [String: Any] = ["at": waiting.date.timeIntervalSince1970, "thermal": AppContext.thermalState]
-            if let data = try? JSONSerialization.data(withJSONObject: marker) {
-                try? data.write(to: markerURL, options: .atomic)
+            let elapsed = now - waiting.uptime
+            if !noted {
+                guard elapsed >= config.noteAfter else { return }
+                noted = true
+                trail.log("freeze started", at: waiting.date)
+                // First without the stack: looking addresses up can itself wait on the main thread,
+                // and the app may not live that long.
+                writeMarker(startedAt: waiting.date, stack: nil)
+            } else {
+                guard samples.count <= config.resampleAfter.count,
+                      elapsed >= config.resampleAfter[samples.count - 1] else { return }
             }
+            samples.append(.init(after: elapsed, addresses: sampler?.sample() ?? []))
+            writeMarker(startedAt: waiting.date, stack: FreezeStack(samples))
             return
         }
         pingId += 1
@@ -132,11 +156,21 @@ final class FreezeWatch: @unchecked Sendable {
         }
     }
 
+    private func writeMarker(startedAt: Date, stack: FreezeStack?) {
+        var marker: [String: Any] = ["at": startedAt.timeIntervalSince1970, "thermal": AppContext.thermalState]
+        if let stack { marker.merge(stack.markerFields) { _, new in new } }
+        if let data = try? JSONSerialization.data(withJSONObject: marker) {
+            try? data.write(to: markerURL, options: .atomic)
+        }
+    }
+
     private func answered(_ id: Int, at answeredAt: TimeInterval) {
         guard let waiting, waiting.id == id else { return }
         self.waiting = nil
         guard noted else { return }
         noted = false
+        let taken = samples
+        samples = []
         try? FileManager.default.removeItem(at: markerURL)
         let duration = answeredAt - waiting.uptime
         trail.log("freeze ended \(String(format: "%.1f", duration))s")
@@ -144,7 +178,8 @@ final class FreezeWatch: @unchecked Sendable {
         reportsThisLaunch += 1
         let startedAt = waiting.date
         let onReport = self.onReport
-        DispatchQueue.main.async { onReport(duration, startedAt) }
+        let stack = FreezeStack(taken)
+        DispatchQueue.main.async { onReport(duration, startedAt, stack) }
     }
 
     private static var debuggerAttached: Bool {
