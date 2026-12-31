@@ -355,19 +355,26 @@ const NEW_YEAR_FIRST_BODY =
 const NEW_YEAR_DEFAULT_ZONE = "America/New_York";
 const NEW_YEAR_WINDOW_HOURS = 3;
 
-/// Whether `zone`'s clock reads the first hours of January 1, 2027. A zone this runtime does not
-/// know is read as the default rather than failing the run for everyone.
-function isNewYear2027In(zone: string, now: Date): boolean {
+/// The date ("2027-01-01") and hour on `zone`'s clock. A zone this runtime does not know is read as
+/// the default rather than failing the run for everyone.
+function clockIn(zone: string, now: Date): { date: string; hour: number } {
   let parts: Intl.DateTimeFormatPart[];
   try {
     parts = new Intl.DateTimeFormat("en-US", {
-      timeZone: zone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric",
+      timeZone: zone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit",
     }).formatToParts(now);
-  } catch {
-    return zone !== NEW_YEAR_DEFAULT_ZONE && isNewYear2027In(NEW_YEAR_DEFAULT_ZONE, now);
+  } catch (e) {
+    if (zone === NEW_YEAR_DEFAULT_ZONE) throw e;
+    return clockIn(NEW_YEAR_DEFAULT_ZONE, now);
   }
-  const read = (type: string) => Number(parts.find((p) => p.type === type)?.value);
-  return read("year") === 2027 && read("month") === 1 && read("day") === 1 && read("hour") < NEW_YEAR_WINDOW_HOURS;
+  const read = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return { date: `${read("year")}-${read("month")}-${read("day")}`, hour: Number(read("hour")) };
+}
+
+/// Whether `zone`'s clock reads the first hours of January 1, 2027.
+function isNewYear2027In(zone: string, now: Date): boolean {
+  const { date, hour } = clockIn(zone, now);
+  return date === "2027-01-01" && hour < NEW_YEAR_WINDOW_HOURS;
 }
 
 async function newYear2027Cohort(now: Date): Promise<Recipient[]> {
@@ -963,18 +970,31 @@ async function spotlightUnenteredPeople(week: string) {
 }
 
 // ------------------------------------------------------------
-// new-year-spotlight (the owner's copy, 2026-12-30): 18:00 New York on New Year's Eve, in place of
-// that week's Friday push, to the same people. Called by pg_cron, so its cohort is empty outside
-// 18:00 to 20:59 New York on that one evening. The tap opens the camera: the night is just starting.
+// new-year-spotlight (the owner's copy, 2026-12-30): 18:00 on New Year's Eve on each person's own
+// clock, in place of that week's Friday push, to the same people. Called by pg_cron like
+// new-year-2027, so a person is in the cohort only from 18:00 to 20:59 their time on that one
+// evening. The tap opens the camera: the night is just starting.
 
 const NEW_YEAR_SPOTLIGHT_TITLE = "Your New Year's Eve photos";
 const NEW_YEAR_SPOTLIGHT_BODY = "Put your favorite up for Spotlight. We're choosing on Monday.";
-const NEW_YEAR_SPOTLIGHT_FROM = Date.parse("2026-12-31T23:00:00Z");
-const NEW_YEAR_SPOTLIGHT_UNTIL = Date.parse("2027-01-01T02:00:00Z");
+
+function isNewYearsEveEveningIn(zone: string, now: Date): boolean {
+  const { date, hour } = clockIn(zone, now);
+  return date === "2026-12-31" && hour >= 18 && hour < 21;
+}
 
 async function newYearSpotlightCohort(now: Date): Promise<Recipient[]> {
-  if (now.getTime() < NEW_YEAR_SPOTLIGHT_FROM || now.getTime() >= NEW_YEAR_SPOTLIGHT_UNTIL) return [];
-  return (await spotlightUnenteredPeople(currentSpotlightWeekKey(now)))
+  const people = await spotlightUnenteredPeople(currentSpotlightWeekKey(now));
+  if (people.length === 0) return [];
+  const { data, error } = await supabase
+    .from("client_versions").select("user_id, timezone").in("user_id", people.map((u) => u.id));
+  // A failed read must not pass for "no zone": it would send everyone at 18:00 Eastern.
+  if (error) throw new Error(`client_versions read failed: ${error.message}`);
+  const zoneOf = new Map(
+    ((data ?? []) as { user_id: string; timezone: string | null }[]).map((z) => [z.user_id, z.timezone]),
+  );
+  return people
+    .filter((u) => isNewYearsEveEveningIn(zoneOf.get(u.id) ?? NEW_YEAR_DEFAULT_ZONE, now))
     .map((u) => ({ userId: u.id, title: NEW_YEAR_SPOTLIGHT_TITLE, body: NEW_YEAR_SPOTLIGHT_BODY,
                    route: { t: "camera" } }));
 }
