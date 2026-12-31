@@ -61,6 +61,22 @@ struct PendingRollInviteTests {
         #expect(PendingRollInvite.take() == "ROLL22")
     }
 
+    @Test("a roll code typed at sign-up is held for the Rolls tab; other codes are not")
+    func typedRollCodeIsHeld() {
+        func preview(roll: String?, kind: String) -> AuthService.InvitePreview {
+            .init(inviterId: UUID(), username: "maya", displayName: "Maya", rollName: roll, kind: kind)
+        }
+        isolate()
+        PendingRollInvite.holdIfRoll("ROLL22", preview: preview(roll: "New Year's", kind: "roll"))
+        #expect(PendingRollInvite.peek() == "ROLL22", "typed codes left people in the app but not the roll")
+        #expect(PendingRollInvite.take() == "ROLL22")
+
+        PendingRollInvite.holdIfRoll("APPPP1", preview: preview(roll: nil, kind: "personal"))
+        PendingRollInvite.holdIfRoll("FLIMGO", preview: preview(roll: nil, kind: "campaign"))
+        PendingRollInvite.holdIfRoll("ROLL22", preview: nil)
+        #expect(PendingRollInvite.take() == nil)
+    }
+
     @Test("both kinds normalize the same way")
     func sharedNormalization() {
         #expect(PendingRollInvite.normalize("  ab12cd ") == "AB12CD")

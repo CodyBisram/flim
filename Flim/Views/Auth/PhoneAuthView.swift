@@ -349,8 +349,10 @@ struct EmailAuthView: View {
             if !inviteCode.isEmpty, !PendingInviteRedeemed.isRedeemed(for: email) {
                 // Remembered before the redeem, keyed by this email: whichever sign-in this code
                 // ends up admitting, the new account follows the person whose code it was.
-                if let inviter { PendingInviter.remember(inviterId: inviter.inviterId, name: inviter.shownName, isCampaign: inviter.isCampaign, for: email) }
-                guard try await auth.redeemInvite(code: inviteCode, email: email) else {
+                let code = inviteCode
+                let preview = inviter
+                if let preview { PendingInviter.remember(inviterId: preview.inviterId, name: preview.shownName, isCampaign: preview.isCampaign, for: email) }
+                guard try await auth.redeemInvite(code: code, email: email) else {
                     Haptics.error()
                     // Says BOTH things that can be true, because the server cannot tell you
                     // which, and must not.
@@ -371,6 +373,12 @@ struct EmailAuthView: View {
                     inviteError = InviteCopy.redeemFailed
                     return
                 }
+                // A roll's code typed by hand is held like one from a link, so the roll is waiting
+                // once they are in, as this screen says. Asked again only if the first preview
+                // never answered.
+                var opened = preview
+                if opened == nil { opened = await auth.previewInvite(code: code) }
+                PendingRollInvite.holdIfRoll(code, preview: opened)
                 Haptics.success()
             }
             try await auth.sendOTP(email: email)

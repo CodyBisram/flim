@@ -89,6 +89,13 @@ enum PendingRollInvite {
     static func store(_ raw: String) { InviteCodeStorage.store(raw, key: key, in: store) }
     static func take() -> String? { InviteCodeStorage.take(key: key, in: store) }
 
+    /// Holds a code that just let someone in at sign-up, if it is a roll's, so the Rolls tab
+    /// joins them to it. A personal or campaign code opens no roll and is left alone.
+    static func holdIfRoll(_ code: String, preview: AuthService.InvitePreview?) {
+        guard preview?.rollName != nil else { return }
+        store(code)
+    }
+
     /// Drops a held code without using it, for the handler that got there first via the
     /// notification. Without this the sheet would open again on the next cold launch.
     /// Reads without consuming: the sign-in screen uses a roll code to get someone in, and the

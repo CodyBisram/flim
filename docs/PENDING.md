@@ -56,6 +56,8 @@ On device:
 3. From the build after 521: have a friend use "Start another with this group" on a finished roll,
    tap Join on the Invited card in the Rolls tab, then open the camera. It shows that roll's name,
    not Personal.
+4. From the build after 522: signed out, type an open roll's code with a new email and sign up. The
+   join sheet opens by itself and says you joined that roll.
 
 ## On device, from 1.7.13
 
