@@ -425,22 +425,44 @@
     .tbl .fail { color: var(--bad-fg); opacity: 0.75; font-size: 11.5px; }
     .tbl td .pill { margin-left: 6px; }
 
+    .side__menu { display: none; }
+
+    .needs { list-style: none; background: var(--surface); border: 1px solid var(--accent-border); border-radius: 8px; overflow: hidden; }
+    .needs li + li { border-top: 1px solid var(--border-soft); }
+    .needs button {
+      display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px;
+      padding: 10px 14px; border: 0; background: transparent; color: var(--text);
+      font: inherit; text-align: left; cursor: pointer;
+    }
+    .needs button:hover { background: var(--accent-soft); }
+    .needs__n { font-family: var(--mono); font-weight: 600; color: var(--accent); min-width: 26px; text-align: right; }
+    .needs__go { margin-left: auto; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+
+    .trail { margin-top: 8px; font-size: 12.5px; }
+    .trail summary { cursor: pointer; color: var(--muted); padding: 4px 0; }
+    .trail pre {
+      margin-top: 6px; padding: 8px 10px; background: var(--border-soft); border-radius: 4px;
+      font-family: var(--mono); font-size: 11.5px; white-space: pre-wrap; overflow-wrap: anywhere;
+    }
+
+    /* On a phone the sidebar is one bar: the name, the open panel and a Menu button. The whole
+       list, Sign out included, opens under it. */
     @media (max-width: 720px) {
       body { flex-direction: column; }
-      .side {
-        width: 100%; height: auto; position: static;
-        flex-direction: row; align-items: center; gap: 4px;
-        padding: 8px; overflow-x: auto;
-      }
-      .side__brand { padding: 0 8px 0 4px; }
-      .side__nav { flex-direction: row; flex: 1; }
-      .navitem { border-left: 0; border-bottom: 3px solid transparent; white-space: nowrap; }
-      .navitem[aria-current="true"] { border-left-color: transparent; border-bottom-color: #f59e0b; }
-      .side__foot { display: none; }
+      .side { width: 100%; height: auto; max-height: 100dvh; overflow-y: auto; z-index: 5; padding: 8px; border-right: 0; border-bottom: 1px solid var(--border); }
+      .side__top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .side__brand { padding: 0 8px; }
+      .side__menu { display: flex; align-items: center; gap: 8px; min-height: 44px; flex: 0 0 auto; }
+      .side__nav, .side__foot { display: none; }
+      .side[data-open="true"] .side__nav { display: flex; margin-top: 8px; }
+      .side[data-open="true"] .side__foot { display: block; margin-top: 8px; }
+      .navitem { min-height: 44px; }
       .content { padding: 16px 14px 48px; }
       /* Wraps so a feedback entry's three buttons fit a phone. */
       .card__actions { width: 100%; flex-wrap: wrap; }
-      .btn { flex: 1; }
+      .card__actions .btn { flex: 1; }
+      .bar__l { flex-basis: 104px; }
+      .bar__n { flex-basis: 124px; white-space: normal; }
     }
   </style>
 </head>
@@ -464,7 +486,10 @@
 
   <!-- Signed in -->
   <aside class="side hide" id="side">
-    <div class="side__brand">FL<span>I</span>M</div>
+    <div class="side__top">
+      <div class="side__brand">FL<span>I</span>M</div>
+      <button class="btn side__menu" id="menu" type="button" aria-expanded="false" aria-controls="nav">Menu <span class="navitem__count" id="c-menu">0</span></button>
+    </div>
     <ul class="side__nav" id="nav">
       <li><button class="navitem" data-panel="invites">Invites <span class="navitem__count" id="c-invites">0</span></button></li>
       <li><button class="navitem" data-panel="photos">Reported photos <span class="navitem__count" id="c-photos">0</span></button></li>
@@ -480,6 +505,8 @@
       <li><button class="navitem" data-panel="stuck">Who is stuck</button></li>
       <li><button class="navitem" data-panel="retention">Retention</button></li>
       <li><button class="navitem" data-panel="versions">Versions</button></li>
+      <li><button class="navitem" data-panel="crashes">Crashes and freezes</button></li>
+      <li><button class="navitem" data-panel="codes">Invite codes</button></li>
     </ul>
     <div class="side__foot">
       <div class="side__who" id="who"></div>
@@ -533,12 +560,17 @@
        loaded, so a panel can tell "still fetching" from "the answer is nothing". */
     var stats = { overview: null, funnel: null, reach: null, stuck: null, pulse: null,
                   retention: null, storage: null, campaigns: null, versions: null,
-                  traffic: null, where: null, pushHealth: null };
+                  traffic: null, where: null, pushHealth: null,
+                  crashes: null, codes: null };
+    /* Panels and queues whose last load failed, by key, so a failure says so instead of
+       reading as "still loading" or as an empty queue. */
+    var failed = {};
     /* A reported person's recent posts, by their id, once the owner asks for
        them. Kept here rather than on the card because every refetch draws the
        cards again. Each is { loading } | { missing } | { error } | { rows }. */
     var recentPosts = {};
-    var ANALYTICS = ["overview", "traffic", "pulse", "funnel", "reach", "stuck", "retention", "versions"];
+    var ANALYTICS = ["overview", "traffic", "pulse", "funnel", "reach", "stuck", "retention", "versions",
+                     "crashes", "codes"];
     var panel = "overview";
     var TITLES = {
       invites: "Invites",
@@ -555,6 +587,8 @@
       stuck: "Who is stuck",
       retention: "Retention",
       versions: "Versions",
+      crashes: "Crashes and freezes",
+      codes: "Invite codes"
     };
 
     function $(id) { return document.getElementById(id); }
@@ -615,7 +649,7 @@
     async function softRpc(name, body) {
       try {
         var out = await rpc(name, body);
-        return { rows: Array.isArray(out) ? out : [] };
+        return { rows: Array.isArray(out) ? out : out ? [out] : [] };
       } catch (err) {
         if (isMissing(err)) return { missing: true };
         return { error: String(err && err.message || err).slice(0, 140) };
@@ -692,6 +726,7 @@
       token = null;
       try { sessionStorage.removeItem(TOKEN_KEY); } catch (e) {}
       hide($("side")); hide($("content")); show($("gate"));
+      openMenu(false);
       stage = "email";
       hide($("code"));
       $("gate-go").textContent = "Send a code";
@@ -700,14 +735,24 @@
 
     // ---- Panels ------------------------------------------------------------
 
-    Array.prototype.forEach.call(document.querySelectorAll(".navitem[data-panel]"), function (b) {
-      b.addEventListener("click", function () {
-        panel = b.getAttribute("data-panel");
-        Array.prototype.forEach.call(document.querySelectorAll(".navitem[data-panel]"), function (o) {
-          o.setAttribute("aria-current", String(o === b));
-        });
-        render();
+    function openMenu(open) {
+      $("side").setAttribute("data-open", String(open));
+      $("menu").setAttribute("aria-expanded", String(open));
+    }
+    $("menu").addEventListener("click", function () {
+      openMenu($("side").getAttribute("data-open") !== "true");
+    });
+    function go(name) {
+      panel = name;
+      Array.prototype.forEach.call(document.querySelectorAll(".navitem[data-panel]"), function (o) {
+        o.setAttribute("aria-current", String(o.getAttribute("data-panel") === name));
       });
+      openMenu(false);
+      render();
+      window.scrollTo(0, 0);
+    }
+    Array.prototype.forEach.call(document.querySelectorAll(".navitem[data-panel]"), function (b) {
+      b.addEventListener("click", function () { go(b.getAttribute("data-panel")); });
     });
 
     function card(titleNode, metaText, noteText, buttons) {
@@ -729,6 +774,7 @@
       var host = $("list");
       host.textContent = "";
       if (ANALYTICS.indexOf(panel) !== -1) { renderStats(host); return; }
+      if (failed[panel]) { $("page-sub").textContent = ""; host.appendChild(couldNotLoad()); return; }
       if (panel === "spotlight") { renderSpotlight(host); return; }
       if (panel === "invites") { renderInvites(host, data.invites); return; }
       var rows = data[panel];
@@ -1655,9 +1701,194 @@
       }
     }
 
+    function couldNotLoad(why) {
+      var box = el("div", "empty", "Could not load this" + (why ? ": " + why : "."));
+      var again = el("button", "btn", "Try again");
+      again.type = "button";
+      again.style.marginLeft = "12px";
+      again.addEventListener("click", function () { again.disabled = true; load(); });
+      box.appendChild(again);
+      return box;
+    }
+
+    /* Everything waiting on the owner, in one list, each line opening its panel. A queue that
+       did not load is named, so "nothing" is only ever said when it was checked. */
+    function renderNeeds(host) {
+      if (!loadedOnce) return;
+      var monthAgo = Date.now() - 30 * 86400000;
+      var letIn = inviteToEmail(data.invites).filter(function (r) {
+        return new Date(r.approved_at).getTime() > monthAgo;
+      }).length;
+      var frames = data.spotlight.filter(function (r) { return !r.removed_at; });
+      var weeks = groupByWeek(frames).weeks.length;
+      var crashRows = stats.crashes && stats.crashes.rows && stats.crashes.rows[0];
+      var items = [
+        [data.photos.length, "reported photo", "reported photos", "photos"],
+        [data.users.length, "reported person", "reported people", "users"],
+        [crashRows ? Number(crashRows.last_7d) || 0 : 0, "crash or freeze reported this week",
+          "crashes or freezes reported this week", "crashes"],
+        [data.feedback.length, "piece of unread feedback", "pieces of unread feedback", "feedback"],
+        [data.invites.filter(inviteWaiting).length, "invite request to answer", "invite requests to answer", "invites"],
+        [letIn, "person let in this month hasn't signed up; check you emailed them",
+          "people let in this month haven't signed up; check you emailed them", "invites"],
+        [weeks, "Spotlight week to choose from", "Spotlight weeks to choose from", "spotlight"]
+      ].filter(function (i) { return i[0] > 0; });
+      var unchecked = ["photos", "users", "feedback", "invites", "spotlight"]
+        .filter(function (k) { return failed[k]; }).map(function (k) { return TITLES[k]; });
+      if (stats.crashes && !crashRows) unchecked.push(TITLES.crashes);
+
+      section(host, "Needs you", "");
+      if (items.length) {
+        var list = el("ul", "needs");
+        items.forEach(function (i) {
+          var li = el("li");
+          var b = el("button");
+          b.type = "button";
+          b.appendChild(el("span", "needs__n", i[0]));
+          b.appendChild(el("span", null, i[0] === 1 ? i[1] : i[2]));
+          b.appendChild(el("span", "needs__go", "Open"));
+          b.addEventListener("click", function () { go(i[3]); });
+          li.appendChild(b);
+          list.appendChild(li);
+        });
+        host.appendChild(list);
+      } else if (!unchecked.length) {
+        host.appendChild(el("div", "empty", "Nothing is waiting on you."));
+      }
+      if (unchecked.length) host.appendChild(el("div", "stat__sub", "Not checked: " + unchecked.join(", ") + "."));
+    }
+
+    /* softRpc wraps a jsonb answer in an array; one shape for the two newer panels. */
+    function softBody(host, state) {
+      if (!state) { host.appendChild(el("div", "empty", "Still loading.")); return null; }
+      if (state.missing) { host.appendChild(el("div", "empty", "Not available yet.")); return null; }
+      if (state.error) { host.appendChild(couldNotLoad(state.error)); return null; }
+      return state.rows[0] || null;
+    }
+
+    function when(iso) {
+      return new Date(iso).toLocaleString("en-US", { timeZone: "America/New_York",
+        month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    }
+
+    /* The first line a person can read. A crash's detail starts with the system's own code. */
+    function crashSummary(r) {
+      var t = String(r.detail || "");
+      if (/Failed to terminate gracefully/.test(t)) return "iOS closed it: too slow to quit when asked";
+      if (/scene-update watchdog/.test(t)) return "iOS closed it: the screen stopped updating";
+      if (r.kind === "freeze") return t.replace(/^freeze /, "").split(" \u00b7 ").slice(0, 3).join(", ");
+      return t.split("\n")[0].slice(0, 140);
+    }
+
+    function renderCrashes(host, state) {
+      $("page-sub").textContent = "";
+      var d = softBody(host, state);
+      if (!d) return;
+      var versions = d.versions || [], recent = d.recent || [];
+      var sum = function (k) { return versions.reduce(function (n, v) { return n + (Number(v[k]) || 0); }, 0); };
+      host.appendChild(statRow([
+        statCard(d.last_7d, "reported this week", null, d.last_7d > 0),
+        statCard(sum("crashes"), "crashes, 30 days"),
+        statCard(sum("freezes"), "freezes, 30 days")
+      ]));
+      section(host, "By version", "last 30 days, most recent problem first");
+      if (!versions.length) { host.appendChild(el("div", "empty", "No crashes or freezes in 30 days.")); return; }
+      /* People on each version now, so two freezes among five people do not read like two
+         among a hundred. */
+      var on = {};
+      ((stats.versions || {}).versions || []).forEach(function (v) { on[v.version] = v.users; });
+      table(host, ["Version", { text: "Crashes", cls: "num" }, { text: "Freezes", cls: "num" },
+                   { text: "Other", cls: "num" }, { text: "People hit", cls: "num" },
+                   { text: "On it now", cls: "num" }, "Last"],
+        versions.map(function (v) {
+          return [{ text: v.version, cls: "who" }, { text: String(v.crashes), cls: "num" },
+            { text: String(v.freezes), cls: "num" }, { text: String(v.other), cls: "num" },
+            { text: String(v.people), cls: "num" },
+            { text: stats.versions ? String(on[v.version] || 0) : "\u2013", cls: "num" }, when(v.last)];
+        }));
+      section(host, "Each one", recent.length === 50 ? "the newest 50" : "newest first");
+      recent.forEach(function (r) {
+        var t = el("div", "card__title", crashSummary(r));
+        t.insertBefore(el("span", "pill" + (r.kind === "crash" ? " pill--bad" : ""), r.kind), t.firstChild);
+        var c = card(t, [when(r.at), r.who ? "@" + r.who : "signed out",
+          r.version + (r.build ? " (" + r.build + ")" : ""), r.device, r.os].filter(Boolean).join(" \u00b7 "), null, []);
+        var more = el("details", "trail");
+        var events = Array.isArray(r.events) ? r.events : [];
+        more.appendChild(el("summary", null, events.length ? "What the app did before it" : "Full report"));
+        var lines = events.map(function (e) {
+          return new Date(e.at).toLocaleTimeString("en-US", { timeZone: "America/New_York",
+            hour: "numeric", minute: "2-digit", second: "2-digit" }) + "  " + e.e;
+        });
+        more.appendChild(el("pre", null, (lines.length ? lines.join("\n") + "\n\n" : "") + (r.detail || "")));
+        c.querySelector(".card__main").appendChild(more);
+        host.appendChild(c);
+      });
+      host.appendChild(el("div", "card__note",
+        "Times are New York. A crash is sent the next time the person opens FLIM, so it can arrive days "
+        + "after it happened. A freeze is the app not responding for two seconds or more."));
+    }
+
+    var WAYS = { personal: "A friend's code", campaign: "A code below", roll: "A roll's code",
+                 request: "Asked for an invite", other: "Other" };
+
+    function renderCodes(host, state) {
+      $("page-sub").textContent = "";
+      var d = softBody(host, state);
+      if (!d) return;
+      var now = Date.now();
+      function status(c) {
+        if (new Date(c.from).getTime() > now) return "not started";
+        if (new Date(c.until).getTime() <= now) return "expired";
+        return c.max_uses !== null && c.uses >= c.max_uses ? "used up" : "live";
+      }
+      function used(list) { return list.reduce(function (n, c) { return n + c.uses; }, 0); }
+      var codes = d.codes || [];
+      var mine = codes.filter(function (c) { return !c.outreach; });
+      var sent = codes.filter(function (c) { return c.outreach; });
+      var hit = sent.filter(function (c) { return c.uses > 0; }).length;
+
+      host.appendChild(statRow([
+        statCard(codes.filter(function (c) { return status(c) === "live"; }).length, "live now"),
+        statCard(used(mine), "uses of your codes", plural(mine.length, "code")),
+        statCard(hit + " of " + sent.length, "outreach codes used", pct(hit, sent.length))
+      ]));
+
+      section(host, "How people got in", "emails let in over the last 30 days, and how many made an account");
+      var ways = d.ways_in_30d || [];
+      if (!ways.length) host.appendChild(el("div", "empty", "Nobody in 30 days."));
+      else bars(host, ways.map(function (w) {
+        return { label: WAYS[w.via] || w.via, value: w.let_in, note: w.let_in + " let in, " + w.accounts + " joined" };
+      }));
+
+      function codeTable(list, noteOf) {
+        table(host, ["Code", "Status", { text: "Uses", cls: "num" }, "Ends", "For"], list.map(function (c) {
+          return [{ text: c.code, cls: "who" }, status(c),
+            { text: c.uses + (c.max_uses === null ? "" : " of " + c.max_uses), cls: "num" },
+            nyDate(c.until), noteOf(c)];
+        }));
+      }
+      section(host, "Your codes", "newest first");
+      if (mine.length) codeTable(mine, function (c) { return c.note || ""; });
+      else host.appendChild(el("div", "empty", "None yet."));
+      section(host, "Outreach codes", "one per email sent, live or used");
+      var shown = sent.filter(function (c) { return c.uses > 0 || status(c) === "live"; });
+      if (shown.length) codeTable(shown, function (c) { return String(c.note || "").replace(/^outreach /, ""); });
+      else host.appendChild(el("div", "empty", "None live or used."));
+      if (sent.length > shown.length) {
+        host.appendChild(el("div", "stat__sub", plural(sent.length - shown.length, "code") + " expired unused."));
+      }
+      host.appendChild(el("div", "card__note",
+        "A use is an email the code let in. Someone who was already let in another way does not count again."));
+    }
+
     function renderStats(host) {
       var d = stats[panel];
+      if (panel === "crashes") { renderCrashes(host, d); return; }
+      if (panel === "codes") { renderCodes(host, d); return; }
+      /* The list of what is waiting does not depend on the overview's own numbers. */
+      if (panel === "overview") renderNeeds(host);
       if (d === null) {
+        if (failed[panel]) { host.appendChild(couldNotLoad()); return; }
         host.appendChild(el("div", "empty", "Still loading."));
         return;
       }
@@ -1714,7 +1945,7 @@
                    note: r.value + (srcTotal ? "  ·  " + pct(r.value, srcTotal) : "") };
         }));
         if (!srcTotal) {
-          host.appendChild(el("div", "empty", "No source-tagged shares yet. This fills in as 1.5.1 rolls out."));
+          host.appendChild(el("div", "empty", "No shares recorded yet."));
         }
 
         section(host, "All time", "the ground the week moves against");
@@ -2030,19 +2261,24 @@
         table(host, ["Week", { text: "Size", cls: "num" }, { text: "Day 1", cls: "num" },
                      { text: "Day 7", cls: "num" }, { text: "Day 14", cls: "num" }],
           (d || []).map(function (r) {
-            return [r.week, { text: String(r.size), cls: "num" },
-                    { text: r.d1 + " (" + pct(r.d1, r.size) + ")", cls: "num" },
-                    { text: r.d7 + " (" + pct(r.d7, r.size) + ")", cls: "num" },
-                    { text: r.d14 + " (" + pct(r.d14, r.size) + ")", cls: "num" }];
-          }));
+            /* A week is measured on day N once its last signup has lived through that day. Until
+             then a count is only a start, and nobody yet says nothing at all. */
+          function day(n, count) {
+            var p = String(r.week).slice(0, 10).split("-");
+            var ready = Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2]) + 7 + n + 1);
+            if (Date.now() >= ready) return { text: count + " (" + pct(count, r.size) + ")", cls: "num" };
+            return { text: count ? count + " so far" : "too soon", cls: "num" };
+          }
+          return [r.week, { text: String(r.size), cls: "num" }, day(1, r.d1), day(7, r.d7), day(14, r.d14)];
+        }));
         host.appendChild(el("div", "card__note",
-          "The newest weeks cannot have a day 7 or day 14 yet, so a zero there is the calendar, "
-          + "not a verdict."));
+          "\"Too soon\" means the week's newest signups have not reached that day yet."));
         return;
       }
     }
 
     function counts() {
+      var total = 0;
       [["invites", "c-invites"], ["photos", "c-photos"],
        ["users", "c-users"], ["feedback", "c-feedback"], ["spotlight", "c-spotlight"]].forEach(function (p) {
         /* Spotlight counts frames still in play, not rows: a removed frame stays
@@ -2056,7 +2292,10 @@
         var node = $(p[1]);
         node.textContent = n;
         node.setAttribute("data-any", String(n > 0));
+        total += n;
       });
+      $("c-menu").textContent = total;
+      $("c-menu").setAttribute("data-any", String(total > 0));
     }
 
     /* Refetches after every action rather than editing the row in place. The
@@ -2169,6 +2408,7 @@
        yet deployed, or one renamed on the server, would leave the owner staring at
        a blank page with every other healthy queue behind it. Each queue now
        fails on its own and says so. */
+    var loadedOnce = false;
     async function load() {
       var names = ["list_invite_requests", "list_photo_reports", "list_user_reports", "list_feedback",
                    "list_spotlight_queue", "list_spotlight_published_admin"];
@@ -2190,7 +2430,8 @@
       /* The newer cards ride beside the pass, not in it: softRpc never rejects,
          so a function the owner has not applied yet shows "Not available yet" on
          its own card and never joins the "Could not load" line. */
-      var soft = Promise.all([softRpc("admin_where"), softRpc("admin_push_health", { p_days: 14 })]);
+      var soft = Promise.all([softRpc("admin_where"), softRpc("admin_push_health", { p_days: 14 }),
+                              softRpc("admin_crashes", { p_days: 30 }), softRpc("admin_codes")]);
       var settled = await Promise.allSettled(
         names.map(function (n) { return rpc(n); })
           .concat(statNames.map(function (n) { return rpc(n); }))
@@ -2199,6 +2440,9 @@
       var softOut = await soft;
       stats.where = softOut[0];
       stats.pushHealth = softOut[1];
+      stats.crashes = softOut[2];
+      stats.codes = softOut[3];
+      failed = {};
       var openResult = settled.pop();
       spotOpen = openResult.status === "fulfilled" ? openResult.value : { error: true };
 
@@ -2209,6 +2453,7 @@
         } else {
           data[keys[i]] = [];
           broken.push(TITLES[keys[i]]);
+          failed[keys[i]] = true;
         }
       });
       settled.slice(names.length).forEach(function (result, i) {
@@ -2216,13 +2461,14 @@
            null so the panel says "still loading" rather than drawing a confident
            page of zeroes at somebody who is not allowed to see it. */
         stats[statKeys[i]] = result.status === "fulfilled" ? result.value : null;
-        if (result.status !== "fulfilled") broken.push(statKeys[i]);
+        if (result.status !== "fulfilled") { broken.push(TITLES[statKeys[i]] || statKeys[i]); failed[statKeys[i]] = true; }
       });
 
       say($("panel-status"),
           broken.length ? "Could not load: " + broken.join(", ") : "",
           broken.length ? "bad" : undefined);
 
+      loadedOnce = true;
       counts();
       render();
       r2Banner();

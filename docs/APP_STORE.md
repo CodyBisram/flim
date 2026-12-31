@@ -158,7 +158,7 @@ without either word appearing here.
 Two rules if this is edited again: never repeat a word across name, subtitle and keywords, and do
 not add plurals of words already present. Apple handles both.
 
-## What's New (version 1.7.16), draft 2026-12-30, build TBD (523 expected)
+## What's New (version 1.7.16), draft 2026-12-30, build 523
 
 > **PASTE ONLY THE INDENTED BLOCK BELOW.** Everything under "Ship notes" is internal.
 
