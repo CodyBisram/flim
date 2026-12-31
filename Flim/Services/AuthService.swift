@@ -299,6 +299,7 @@ final class AuthService {
         try await supabase.auth.signIn(email: normalized, password: password)
         let session = try await supabase.auth.session
         noteSession(session.user.id)
+        PendingRollInvite.settle(for: normalized)
         // Captured AFTER noteSession, which is the call that bumps. Capturing before it means
         // this sign-in's own bump immediately invalidates its own generation, so the guard below
         // can never pass and the flag is never lowered.
@@ -533,6 +534,7 @@ final class AuthService {
         // priority, see `adoptPendingInvite`). Either way it must not survive to prefill the
         // NEXT account that signs into this device.
         _ = PendingInvite.take()
+        PendingRollInvite.settle(for: email)
         // Keyed by `email`, not a bare flag: only a redemption that actually belongs to THIS
         // email can complete here, so a code redeemed for one address and abandoned can never
         // attach itself to a later, unrelated sign-in. See `PendingInviteRedeemed`.

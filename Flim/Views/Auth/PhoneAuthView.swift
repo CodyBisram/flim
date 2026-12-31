@@ -378,7 +378,7 @@ struct EmailAuthView: View {
                 // never answered.
                 var opened = preview
                 if opened == nil { opened = await auth.previewInvite(code: code) }
-                PendingRollInvite.holdIfRoll(code, preview: opened)
+                PendingRollInvite.holdIfRoll(code, preview: opened, for: email)
                 Haptics.success()
             }
             try await auth.sendOTP(email: email)

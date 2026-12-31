@@ -500,12 +500,18 @@ struct V2EmailSignIn: View {
 
         do {
             if !inviteCode.isEmpty, !PendingInviteRedeemed.isRedeemed(for: email) {
+                let code = inviteCode
+                let preview = inviter
                 if let inviter { PendingInviter.remember(inviterId: inviter.inviterId, name: inviter.shownName, isCampaign: inviter.isCampaign, for: email) }
-                guard try await auth.redeemInvite(code: inviteCode, email: email) else {
+                guard try await auth.redeemInvite(code: code, email: email) else {
                     Haptics.error()
                     inviteError = InviteCopy.redeemFailed
                     return
                 }
+                // Held like a code from a link (see `PhoneAuthView.send`).
+                var opened = preview
+                if opened == nil { opened = await auth.previewInvite(code: code) }
+                PendingRollInvite.holdIfRoll(code, preview: opened, for: email)
                 Haptics.success()
             }
             try await auth.sendOTP(email: email)

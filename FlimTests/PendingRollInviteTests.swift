@@ -67,14 +67,51 @@ struct PendingRollInviteTests {
             .init(inviterId: UUID(), username: "maya", displayName: "Maya", rollName: roll, kind: kind)
         }
         isolate()
-        PendingRollInvite.holdIfRoll("ROLL22", preview: preview(roll: "New Year's", kind: "roll"))
-        #expect(PendingRollInvite.peek() == "ROLL22", "typed codes left people in the app but not the roll")
-        #expect(PendingRollInvite.take() == "ROLL22")
+        PendingRollInvite.holdIfRoll("ROLL22", preview: preview(roll: "New Year's", kind: "roll"), for: "maya@example.com")
+        PendingRollInvite.settle(for: "maya@example.com")
+        #expect(PendingRollInvite.take() == "ROLL22", "typed codes left people in the app but not the roll")
 
-        PendingRollInvite.holdIfRoll("APPPP1", preview: preview(roll: nil, kind: "personal"))
-        PendingRollInvite.holdIfRoll("FLIMGO", preview: preview(roll: nil, kind: "campaign"))
-        PendingRollInvite.holdIfRoll("ROLL22", preview: nil)
+        PendingRollInvite.holdIfRoll("APPPP1", preview: preview(roll: nil, kind: "personal"), for: "maya@example.com")
+        PendingRollInvite.holdIfRoll("FLIMGO", preview: preview(roll: nil, kind: "campaign"), for: "maya@example.com")
+        PendingRollInvite.holdIfRoll("ROLL22", preview: nil, for: "maya@example.com")
         #expect(PendingRollInvite.take() == nil)
+    }
+
+    private func holdForMaya() {
+        isolate()
+        PendingRollInvite.holdIfRoll("ROLL22", preview: .init(inviterId: UUID(), username: "maya", displayName: "Maya",
+                                                              rollName: "New Year's", kind: "roll"), for: "maya@example.com")
+    }
+
+    @Test("a code redeemed for one email never joins whoever signs in next")
+    func abandonedCodeIsDropped() {
+        holdForMaya()
+        PendingRollInvite.settle(for: "someone@example.com")
+        #expect(PendingRollInvite.take() == nil, "they never typed this code")
+    }
+
+    @Test("a redeemed code is not filled in for the next person at the sign-in screen")
+    func redeemedCodeIsNotPrefilled() {
+        holdForMaya()
+        #expect(PendingRollInvite.peek() == nil)
+    }
+
+    @Test("the email matches however it was typed")
+    func emailCaseAndSpaces() {
+        isolate()
+        PendingRollInvite.holdIfRoll("ROLL22", preview: .init(inviterId: UUID(), username: "maya", displayName: "Maya",
+                                                              rollName: "New Year's", kind: "roll"), for: " Maya@Example.com ")
+        PendingRollInvite.settle(for: "maya@example.com")
+        #expect(PendingRollInvite.take() == "ROLL22")
+    }
+
+    @Test("a code from a tapped link belongs to whoever signs in, even after an abandoned sign-up")
+    func linkReplacesAnAbandonedCode() {
+        holdForMaya()
+        PendingRollInvite.store("LINK33")
+        #expect(PendingRollInvite.peek() == "LINK33")
+        PendingRollInvite.settle(for: "someone@example.com")
+        #expect(PendingRollInvite.take() == "LINK33")
     }
 
     @Test("both kinds normalize the same way")

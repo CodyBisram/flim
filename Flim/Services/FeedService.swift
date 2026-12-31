@@ -971,6 +971,12 @@ final class FeedService {
     /// should `loadFollowing` AND `loadFollowers` first, or the follow-based tiers silently read
     /// as empty rather than failing.
     func discoverSections(excluding userId: UUID) async -> [DiscoverSection] {
+        await discoverSectionsIfAnswered(excluding: userId).sections
+    }
+
+    /// `discoverSections`, and whether the reads that name people you know all came back, for a
+    /// caller that keeps the result. "New on FLIM" is not one of them.
+    func discoverSectionsIfAnswered(excluding userId: UUID) async -> (sections: [DiscoverSection], answered: Bool) {
         let excluded = blockedIds.union(followingIds).union([userId])
 
         async let rollMates = rankedRollMateIds(userId: userId, excluding: excluded)
@@ -980,21 +986,34 @@ final class FeedService {
 
         var signals = DiscoverRanking.Signals()
         signals.followsMe = rankedFollowsMeIds(excluding: excluded)
-        signals.rollMates = await rollMates
-        let relations = await tree
+        let mates = await rollMates
+        let answeredTree = await tree
+        let mutualIds = await mutuals
+        signals.rollMates = mates ?? []
+        let relations = answeredTree ?? []
         signals.inviter = relations.first { $0.relation == "inviter" }?.userId
         signals.siblings = relations.filter { $0.relation == "sibling" }.map(\.userId)
         signals.invited = relations.filter { $0.relation == "invited" }.map(\.userId)
         signals.inviterFollows = relations.filter { $0.relation == "inviter_follows" }.map(\.userId)
-        signals.mutuals = await mutuals
+        signals.mutuals = mutualIds ?? []
         signals.newest = await newest
 
         let sections = DiscoverRanking.sections(from: signals, excluding: excluded)
-        let profiles = await fetchProfiles(ids: sections.flatMap(\.ids))
-        return sections.compactMap { section in
+        let ids = sections.flatMap(\.ids)
+        let profiles = await fetchProfiles(ids: ids)
+        let shown = sections.compactMap { section -> DiscoverSection? in
             let kept = section.ids.compactMap { profiles[$0] }.filter(\.isSuggestable)
             return kept.isEmpty ? nil : DiscoverSection(title: section.title, profiles: kept)
         }
+        return (shown, Self.suggestionsAnswered(rollMates: mates, mutuals: mutualIds, tree: answeredTree,
+                                                wanted: ids.count, found: profiles.count))
+    }
+
+    /// Whether an empty set of suggestions means nobody, not a failed read. `wanted` is how many
+    /// people the signals named and `found` how many profiles came back for them.
+    nonisolated static func suggestionsAnswered(rollMates: [UUID]?, mutuals: [UUID]?, tree: [InviteRelation]?,
+                                                wanted: Int, found: Int) -> Bool {
+        rollMates != nil && mutuals != nil && tree != nil && (wanted == 0 || found > 0)
     }
 
     struct InviteRelation: Decodable, Equatable {
@@ -1003,39 +1022,46 @@ final class FeedService {
         enum CodingKeys: String, CodingKey { case userId = "user_id", relation }
     }
 
-    /// The caller's place in the invite tree, ids only (see the `invite_tree` migration).
-    func fetchInviteTree() async -> [InviteRelation] {
-        (try? await supabase.rpc("invite_tree").execute().value) ?? []
+    /// The caller's place in the invite tree, ids only (see the `invite_tree` migration). nil means
+    /// the read failed.
+    func fetchInviteTree() async -> [InviteRelation]? {
+        try? await supabase.rpc("invite_tree").execute().value
     }
 
     private func rankedFollowsMeIds(excluding: Set<UUID>) -> [UUID] {
         followerIds.filter { !excluding.contains($0) }.sorted { $0.uuidString < $1.uuidString }
     }
 
-    /// People who share at least one roll with `userId`, ranked by shared-roll count.
-    private func rankedRollMateIds(userId: UUID, excluding: Set<UUID>) async -> [UUID] {
+    /// People who share at least one roll with `userId`, ranked by shared-roll count. nil means a
+    /// read failed.
+    private func rankedRollMateIds(userId: UUID, excluding: Set<UUID>) async -> [UUID]? {
         struct MyRoll: Decodable { let roll_id: UUID }
-        let myRolls: [MyRoll] = (try? await supabase.from("roll_members").select("roll_id")
-            .eq("user_id", value: userId.uuidString).execute().value) ?? []
+        guard let myRolls: [MyRoll] = try? await supabase.from("roll_members").select("roll_id")
+            .eq("user_id", value: userId.uuidString).execute().value else { return nil }
         guard !myRolls.isEmpty else { return [] }
 
         struct Mate: Decodable { let user_id: UUID }
-        let rows: [Mate] = (try? await supabase.from("roll_members").select("user_id")
+        guard let rows: [Mate] = try? await supabase.from("roll_members").select("user_id")
             .in("roll_id", values: myRolls.map(\.roll_id.uuidString))
-            .execute().value) ?? []
+            .execute().value else { return nil }
 
         return Self.rankByFrequency(rows.map(\.user_id), excluding: excluding)
     }
 
     /// People followed by people `followingIds` (this user's own follows), ranked by how many
-    /// of those follows also follow them.
-    private func rankedMutualFollowIds(excluding: Set<UUID>) async -> [UUID] {
+    /// of those follows also follow them. nil means a read failed.
+    private func rankedMutualFollowIds(excluding: Set<UUID>) async -> [UUID]? {
         guard !followingIds.isEmpty else { return [] }
         struct Row: Decodable { let following_id: UUID }
-        let rows: [Row] = await QueryBatch.inChunks(followingIds.map(\.uuidString)) { chunk in
-            (try? await supabase.from("follows").select("following_id")
-                .in("follower_id", values: chunk).execute().value) ?? []
+        // Chunk by chunk, so one that fails costs its own people and not everyone's.
+        var rows: [Row] = []
+        var failed = false
+        for chunk in followingIds.map(\.uuidString).chunked(into: QueryBatch.inListLimit) {
+            let some: [Row]? = try? await supabase.from("follows").select("following_id")
+                .in("follower_id", values: chunk).execute().value
+            if let some { rows += some } else { failed = true }
         }
+        if failed, rows.isEmpty { return nil }
 
         return Self.rankByFrequency(rows.map(\.following_id), excluding: excluding)
     }

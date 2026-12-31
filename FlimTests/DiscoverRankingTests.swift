@@ -104,6 +104,17 @@ struct DiscoverRankingTests {
         #expect(shown.map(\.profile.id) == [all[1].id, all[2].id, all[3].id])
     }
 
+    @Test("suggestions count as answered only when every read behind them came back")
+    func answered() {
+        typealias F = FeedService
+        #expect(F.suggestionsAnswered(rollMates: [], mutuals: [], tree: [], wanted: 0, found: 0), "nobody to suggest is an answer")
+        #expect(F.suggestionsAnswered(rollMates: [], mutuals: [], tree: [], wanted: 4, found: 3), "a deleted account is not a failure")
+        #expect(!F.suggestionsAnswered(rollMates: nil, mutuals: [], tree: [], wanted: 0, found: 0))
+        #expect(!F.suggestionsAnswered(rollMates: [], mutuals: nil, tree: [], wanted: 0, found: 0))
+        #expect(!F.suggestionsAnswered(rollMates: [], mutuals: [], tree: nil, wanted: 0, found: 0))
+        #expect(!F.suggestionsAnswered(rollMates: [], mutuals: [], tree: [], wanted: 4, found: 0), "the names never loaded")
+    }
+
     @Test("an empty load is kept for the launch only when the server answered")
     func keeps() {
         #expect(!PeopleYouKnowRow.shouldKeep(candidates: 0, serverAnswered: false))

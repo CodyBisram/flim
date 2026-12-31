@@ -135,12 +135,12 @@ struct PeopleYouKnowRow: View {
                 loaded = true
                 return
             }
-            let answered = await feed.loadFollowers(userId: uid)
-            let sections = await feed.discoverSections(excluding: uid)
+            let followersAnswered = await feed.loadFollowers(userId: uid)
+            let (sections, sectionsAnswered) = await feed.discoverSectionsIfAnswered(excluding: uid)
             // Scrolled away mid-load: the reads were cut short, so the next appearance loads again.
             guard !Task.isCancelled else { return }
             people = Self.pick(sections)
-            if Self.shouldKeep(candidates: people.count, serverAnswered: answered) { Self.picked[uid] = people }
+            if Self.shouldKeep(candidates: people.count, serverAnswered: followersAnswered && sectionsAnswered) { Self.picked[uid] = people }
             loaded = true
         }
         .animation(.easeOut(duration: 0.3), value: visible)

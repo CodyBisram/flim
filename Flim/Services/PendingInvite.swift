@@ -80,27 +80,57 @@ enum PendingInvite {
 /// it would be rejected as an invalid invite.
 enum PendingRollInvite {
     private static let key = "pendingRollInviteCode"
+    /// The email a held code was redeemed for. Absent for a code from a tapped link, which belongs
+    /// to whoever signs in.
+    private static let emailKey = "pendingRollInviteEmail"
 
     /// Injectable for the same reason as `PendingInvite.store`: `UserDefaults.standard` is a
     /// search list, and a planted value is readable but not removable.
     static var store: UserDefaults = .standard
 
     static func normalize(_ raw: String) -> String? { InviteCodeStorage.normalize(raw) }
-    static func store(_ raw: String) { InviteCodeStorage.store(raw, key: key, in: store) }
-    static func take() -> String? { InviteCodeStorage.take(key: key, in: store) }
+    static func store(_ raw: String) {
+        guard let code = normalize(raw) else { return }
+        store.set(code, forKey: key)
+        store.removeObject(forKey: emailKey)
+    }
+    static func take() -> String? {
+        store.removeObject(forKey: emailKey)
+        return InviteCodeStorage.take(key: key, in: store)
+    }
 
     /// Holds a code that just let someone in at sign-up, if it is a roll's, so the Rolls tab
     /// joins them to it. A personal or campaign code opens no roll and is left alone.
-    static func holdIfRoll(_ code: String, preview: AuthService.InvitePreview?) {
+    ///
+    /// Kept with the email it was redeemed for: joining asks nothing, so a code left by a sign-up
+    /// nobody finished put the next account on the phone in a stranger's roll.
+    static func holdIfRoll(_ code: String, preview: AuthService.InvitePreview?, for email: String) {
         guard preview?.rollName != nil else { return }
         store(code)
+        store.set(owner(email), forKey: emailKey)
+    }
+
+    /// Called once `email` is signed in and before the tabs exist: drops a code that was redeemed
+    /// for a different address.
+    static func settle(for email: String) {
+        guard let held = store.string(forKey: emailKey), held != owner(email) else { return }
+        clear()
+    }
+
+    private static func owner(_ email: String) -> String {
+        email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    /// Reads without consuming: the sign-in screen uses a roll code to get someone in, and the
+    /// Rolls tab still needs it afterwards to open the join sheet (1.5.3). A code already redeemed
+    /// is not offered: that email no longer needs it, and nobody else should find it filled in.
+    static func peek() -> String? {
+        guard store.string(forKey: emailKey) == nil else { return nil }
+        return InviteCodeStorage.peek(key: key, in: store)
     }
 
     /// Drops a held code without using it, for the handler that got there first via the
     /// notification. Without this the sheet would open again on the next cold launch.
-    /// Reads without consuming: the sign-in screen uses a roll code to get someone in, and the
-    /// Rolls tab still needs it afterwards to open the join sheet (1.5.3).
-    static func peek() -> String? { InviteCodeStorage.peek(key: key, in: store) }
     static func clear() { _ = take() }
 }
 
